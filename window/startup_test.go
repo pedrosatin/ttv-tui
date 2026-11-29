@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -54,8 +55,11 @@ func TestStartupProbe(t *testing.T) {
 	}
 	t.Setenv("HOME", dir)
 	src := filepath.Join(dir, "sdl.c")
-	// SDL doubles keep these subprocesses independent of the display and GPU.
+	// SDL and libmpv doubles keep these subprocesses independent of the display
+	// and GPU.
 	code := `#include <SDL3/SDL.h>
+#include <mpv/client.h>
+#include <mpv/render_gl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,7 +67,23 @@ bool SDL_Init(SDL_InitFlags flags) { fputs("SDL init\n",stderr); return true; }
 SDL_Window *SDL_CreateWindow(const char *title,int w,int h,SDL_WindowFlags flags) {
  return strcmp(getenv("PROBE_FAIL"),"window") ? (SDL_Window *)1 : NULL;
 }
-SDL_GLContext SDL_GL_CreateContext(SDL_Window *win) { return strcmp(getenv("PROBE_FAIL"),"ok") ? NULL : (SDL_GLContext)1; }
+SDL_GLContext SDL_GL_CreateContext(SDL_Window *win) {
+ const char *f = getenv("PROBE_FAIL");
+ return strcmp(f,"ok") && strcmp(f,"video") ? NULL : (SDL_GLContext)1;
+}
+SDL_PropertiesID SDL_GetWindowProperties(SDL_Window *win) { return 0; }
+void *SDL_GetPointerProperty(SDL_PropertiesID props,const char *name,void *def) { return def; }
+mpv_handle *mpv_create(void) { return (mpv_handle *)1; }
+int mpv_set_option_string(mpv_handle *m,const char *k,const char *v) { return 0; }
+int mpv_initialize(mpv_handle *m) { return 0; }
+void mpv_terminate_destroy(mpv_handle *m) {}
+int mpv_render_context_create(mpv_render_context **res,mpv_handle *m,mpv_render_param *p) {
+ if (!strcmp(getenv("PROBE_FAIL"),"video")) return -1;
+ *res = (mpv_render_context *)1;
+ return 0;
+}
+void mpv_render_context_set_update_callback(mpv_render_context *rc,mpv_render_update_fn cb,void *c) {}
+void mpv_render_context_free(mpv_render_context *rc) {}
 bool SDL_GL_DestroyContext(SDL_GLContext ctx) { return true; }
 float SDL_GetWindowDisplayScale(SDL_Window *win) { return 1; }
 bool SDL_GL_SetSwapInterval(int interval) { return true; }
@@ -75,7 +95,7 @@ void SDL_DestroyWindow(SDL_Window *win) {}
 	if err := os.WriteFile(src, []byte(code), 0600); err != nil {
 		t.Fatal(err)
 	}
-	flags, err := exec.Command("pkg-config", "--cflags", "sdl3").Output()
+	flags, err := exec.Command("pkg-config", "--cflags", "sdl3", "mpv").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +109,7 @@ void SDL_DestroyWindow(SDL_Window *win) {}
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(shortTmp) })
-	for _, stage := range []string{"window", "context", "socket", "ok"} {
+	for _, stage := range []string{"window", "context", "socket", "video", "ok"} {
 		t.Run(stage, func(t *testing.T) {
 			tmp := shortTmp
 			if stage == "socket" {
@@ -109,6 +129,13 @@ void SDL_DestroyWindow(SDL_Window *win) {}
 			}
 			if err == nil {
 				t.Fatalf("probe approved without usable %s; output: %s", stage, out)
+			}
+			if stage == "video" {
+				var exit *exec.ExitError
+				if !errors.As(err, &exit) || exit.ExitCode() != probeExitVideo || !strings.Contains(string(out), "render context") {
+					t.Fatalf("render context failure: %v, want exit %d; output: %s", err, probeExitVideo, out)
+				}
+				return
 			}
 			if stage == "socket" {
 				if !strings.Contains(string(out), "socket path") || strings.Contains(string(out), "SDL init") {

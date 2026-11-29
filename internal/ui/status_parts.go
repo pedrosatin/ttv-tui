@@ -129,6 +129,9 @@ func (m Model) noticeStatusLead() (statusLead, bool) {
 	case m.notices.corrupt != "":
 		lead.primary = m.notices.corrupt
 		lead.tone = toneWarning
+	case m.notices.startup != "":
+		lead.primary = m.notices.startup
+		lead.tone = toneWarning
 	case m.chat.copyNotice != "":
 		lead.primary = m.chat.copyNotice
 		if lead.primary == m.t("chat.copy.failed") {

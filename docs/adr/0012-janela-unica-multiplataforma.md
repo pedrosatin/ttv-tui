@@ -12,6 +12,13 @@ Windows) esteja ao lado dele e o `--probe` passe. No Linux e nos BSDs, ele só r
 Windows e no macOS, o probe decide. A janela só força o driver Wayland do SDL quando há
 `WAYLAND_DISPLAY`; fora disso, o SDL escolhe X11, Win32 ou Cocoa.
 
+O probe abre a janela e o contexto GL e cria o contexto de render do libmpv, como uma sessão faria,
+para que uma máquina sem OpenGL utilizável fique no terminal em vez de abrir uma janela sem vídeo. O
+prazo é de 30 s no Windows e no macOS, onde o antivírus ou o Gatekeeper examinam a libmpv na primeira
+carga (8,9 s medidos numa VM Windows 11), e de 5 s nos outros sistemas. Quando o app fica no terminal,
+a barra de status diz o motivo: prazo esgotado, contexto de vídeo recusado, biblioteca ausente ou
+outra falha do probe.
+
 Os contratos do ADR 0011 continuam iguais: `TTV_TUI_VIDEO_HOST`, o shim chamado `mpv` no `PATH`,
 o IPC JSON e o filtro de anúncio do streamlink (regra 1). O que muda é o transporte de cada sistema:
 

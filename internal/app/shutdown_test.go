@@ -31,7 +31,8 @@ import (
 // These tests re-execute the test binary in helper roles selected by
 // TTV_APP_HELPER: the TUI itself (attached to a PTY), a fake streamlink that
 // spawns a descendant in its process group, and a run that gets SIGKILLed to
-// leave an orphaned player. Nothing touches the network or a real player.
+// leave an orphaned player, and a fake ttv-tui-window probe (window_probe_test.go).
+// Nothing touches the network or a real player.
 
 func TestMain(m *testing.M) {
 	switch os.Getenv("TTV_APP_HELPER") {
@@ -46,6 +47,8 @@ func TestMain(m *testing.M) {
 	case "owner":
 		runOrphanOwner()
 		os.Exit(0)
+	case "probe":
+		os.Exit(runProbeHelper())
 	}
 	os.Exit(m.Run())
 }

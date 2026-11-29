@@ -29,6 +29,11 @@ import (
 
 func init() { runtime.LockOSThread() }
 
+// probeExitVideo is the --probe exit status when the window opened but libmpv
+// could not create its render context. ttv-tui (internal/app/window.go) reads it
+// to tell the user why it stayed in the terminal; both sides keep the value.
+const probeExitVideo = 3
+
 // calledAsMpv reports whether this binary runs as the shim. On Windows the
 // streamlink lookup (shutil.which with PATHEXT) may call it mpv.EXE or mpv.COM.
 func calledAsMpv(arg0 string) bool {
@@ -51,6 +56,14 @@ func main() {
 			os.Exit(1)
 		}
 	}
+	// Registrado antes dos outros defers, roda depois deles: a sondagem que sai
+	// com um código próprio ainda fecha a janela e apaga o diretório.
+	probeExit := 0
+	defer func() {
+		if probeExit != 0 {
+			os.Exit(probeExit)
+		}
+	}()
 	loadTheme()
 	app_id := os.Getenv("TTV_WINDOW_APPID")
 	if app_id == "" {
@@ -121,8 +134,13 @@ func main() {
 		fatal(err)
 	}
 
-	// Probe uses the same window, GL context and font metrics as normal startup.
+	// Probe uses the same window, GL context and font metrics as normal startup,
+	// and creates the libmpv render context a session would.
 	if len(os.Args) == 2 && os.Args[1] == "--probe" {
+		if C.probe_video(win) == 0 {
+			fmt.Fprintln(os.Stderr, "probe: libmpv render context failed")
+			probeExit = probeExitVideo
+		}
 		return
 	}
 	// The shim comes after the probe: on Windows it is a copy of this binary.

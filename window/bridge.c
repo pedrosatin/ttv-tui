@@ -52,6 +52,27 @@ mpv_render_context *make_rc(mpv_handle *m, SDL_Window *win) {
     mpv_render_context_set_update_callback(rc, on_update, NULL);
     return rc;
 }
+// probe_video cria e solta um contexto de render no GL desta janela, como a
+// sessão faz ao tocar: numa máquina sem OpenGL utilizável (uma VM sem GPU) o
+// libmpv recusa aqui, e a sondagem falha antes de a janela abrir.
+int probe_video(SDL_Window *win) {
+    mpv_handle *m = mpv_create();
+    if (m == NULL) return 0;
+    mpv_set_option_string(m, "vo", "libmpv");
+    mpv_set_option_string(m, "terminal", "no");
+    // Sem as interops de hwdec, que a sessão carrega e que custam centenas de
+    // ms (CUDA, VA-API...): o que a sondagem confere é o OpenGL do contexto.
+    mpv_set_option_string(m, "gpu-hwdec-interop", "no");
+    if (mpv_initialize(m) < 0) {
+        mpv_terminate_destroy(m);
+        return 0;
+    }
+    mpv_render_context *rc = make_rc(m, win);
+    int ok = rc != NULL;
+    if (ok) rc_free(rc);
+    mpv_terminate_destroy(m);
+    return ok;
+}
 int rc_has_frame(mpv_render_context *rc) { return (mpv_render_context_update(rc) & MPV_RENDER_UPDATE_FRAME) != 0; }
 void rc_render(mpv_render_context *rc, int w, int h) {
     mpv_opengl_fbo fbo = {.fbo = 0, .w = w, .h = h};

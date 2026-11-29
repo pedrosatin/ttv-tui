@@ -20,6 +20,7 @@ func (m *Model) clearKeyNotices() {
 	m.keymapNotice = ""
 	m.notices.auth = ""
 	m.notices.corrupt = ""
+	m.notices.startup = ""
 	m.clearStatusNotice()
 	m.notices.ctrlC = ""
 	m.chat.copyNotice = ""

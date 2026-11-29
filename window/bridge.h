@@ -31,6 +31,7 @@ SDL_Keymod e_mod(SDL_Event *e);
 const char *e_text(SDL_Event *e);
 SDL_Window *make_window(const char *title);
 mpv_render_context *make_rc(mpv_handle *m, SDL_Window *win);
+int probe_video(SDL_Window *win);
 int rc_has_frame(mpv_render_context *rc);
 void rc_render(mpv_render_context *rc, int w, int h);
 // FBO offscreen da prévia (PiP): mpv_render apaga o scissor e o FBO 0 inteiro,
