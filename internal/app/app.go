@@ -96,9 +96,11 @@ func Run(opts Options) error {
 		}
 		logConfigPermissions(logw, cfgPath, notice, appCat)
 	}
-	if openWindow(opts) {
+	outcome := openWindow(opts, appCat)
+	if outcome == windowOpened {
 		return nil
 	}
+	fallbackNotice := windowNotice(appCat, outcome)
 	var hostOption, reportOption ui.Option
 	if host := connectVideoHost(); host != nil {
 		defer host.Close()
@@ -212,6 +214,9 @@ func Run(opts Options) error {
 	uiOpts = append(uiOpts, configOptions(cfg, cfgPath)...)
 	if corruptNotice != "" {
 		uiOpts = append(uiOpts, ui.WithCorruptNotice(corruptNotice))
+	}
+	if fallbackNotice != "" {
+		uiOpts = append(uiOpts, ui.WithStartupNotice(fallbackNotice))
 	}
 	if cfg.AccessToken != "" {
 		uiOpts = append(uiOpts, ui.WithTokenCheck(tokenCheck(opts.Validate, cfg.AccessToken)))

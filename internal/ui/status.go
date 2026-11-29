@@ -156,7 +156,7 @@ func (m Model) softStatusPrimary() bool {
 	if m.list.hardErr() || m.list.search.active || m.list.filtering || m.list.quickOpen.active || m.list.prefs.menuOpen || m.list.loading || m.list.confirmClear {
 		return false
 	}
-	if m.notices.auth != "" || m.notices.corrupt != "" || m.chat.copyNotice != "" || m.notices.status != "" || m.notices.ctrlC != "" {
+	if m.notices.auth != "" || m.notices.corrupt != "" || m.notices.startup != "" || m.chat.copyNotice != "" || m.notices.status != "" || m.notices.ctrlC != "" {
 		return false
 	}
 	if m.previewOpen() {
@@ -243,7 +243,7 @@ func (m Model) includeLayoutStatus() bool {
 	if m.player.state == PlayerStateError {
 		return false
 	}
-	if m.notices.ctrlC != "" || m.notices.auth != "" || m.notices.corrupt != "" || m.chat.copyNotice != "" || m.notices.status != "" {
+	if m.notices.ctrlC != "" || m.notices.auth != "" || m.notices.corrupt != "" || m.notices.startup != "" || m.chat.copyNotice != "" || m.notices.status != "" {
 		return false
 	}
 	return true

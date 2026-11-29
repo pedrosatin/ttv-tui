@@ -161,3 +161,23 @@ func TestCenarioCtrlBackspaceNaBusca(t *testing.T) {
 		return m
 	})
 }
+
+// A janela de vídeo não abriu, porque o libmpv não criou o contexto de vídeo: o
+// app abre no terminal e a barra de status diz o motivo até a primeira tecla.
+func TestCenarioAvisoDaJanelaQueNaoAbriu(t *testing.T) {
+	eachSize(t, "aviso-da-janela-que-nao-abriu", func(t *testing.T, width, height int) Model {
+		cat, err := i18n.New(i18n.LangPTBR)
+		if err != nil {
+			t.Fatal(err)
+		}
+		notice := cat.T("app.window_fallback_video")
+		m, _ := newScenario(t, width, height, WithStartupNotice(notice))
+		if got := m.StartupNotice(); got != notice {
+			t.Fatalf("aviso de início = %q, quer %q", got, notice)
+		}
+		if after := play(t, m, "j"); after.StartupNotice() != "" {
+			t.Fatalf("o aviso ficou depois da tecla: %q", after.StartupNotice())
+		}
+		return m
+	})
+}

@@ -39,8 +39,8 @@ func TestOpenWindowReportsProbeError(t *testing.T) {
 		t.Setenv("WAYLAND_DISPLAY", env[0])
 		t.Setenv("DISPLAY", env[1])
 		var capture bytes.Buffer
-		if openWindow(Options{Log: &capture}) {
-			t.Fatalf("%s: failed probe opened window", name)
+		if got := openWindow(Options{Log: &capture}, nil); got != windowFailed {
+			t.Fatalf("%s: failed probe = %v, want windowFailed", name, got)
 		}
 		if out := capture.String(); !strings.Contains(out, "injected window error") {
 			t.Fatalf("%s: window error discarded; stderr = %q", name, out)
@@ -55,8 +55,8 @@ func TestOpenWindowStaysInTheTerminalWhenAsked(t *testing.T) {
 		"--terminal":   {Terminal: true},
 		"sem a janela": {}, // o binário de teste não tem ttv-tui-window ao lado
 	} {
-		if openWindow(opts) {
-			t.Fatalf("%s: abriu a janela", name)
+		if got := openWindow(opts, nil); got != windowSkipped {
+			t.Fatalf("%s: openWindow = %v, quero windowSkipped", name, got)
 		}
 	}
 }
@@ -64,8 +64,8 @@ func TestOpenWindowStaysInTheTerminalWhenAsked(t *testing.T) {
 func TestOpenWindowNeverLoopsInsideTheWindow(t *testing.T) {
 	t.Setenv("WAYLAND_DISPLAY", "wayland-test")
 	t.Setenv(videoHostEnv, "/tmp/qualquer.sock")
-	if openWindow(Options{}) {
-		t.Fatal("dentro da janela o TUI não pode abrir outra")
+	if got := openWindow(Options{}, nil); got != windowSkipped {
+		t.Fatalf("dentro da janela o TUI não pode abrir outra: %v", got)
 	}
 }
 
@@ -88,8 +88,8 @@ func TestOpenWindowNeedsADisplayOnLinux(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Remove(path) })
-	if openWindow(Options{}) {
-		t.Fatal("sem Wayland nem X11 o app fica no terminal")
+	if got := openWindow(Options{}, nil); got != windowSkipped {
+		t.Fatalf("sem Wayland nem X11 o app fica no terminal: %v", got)
 	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("o probe rodou sem display")

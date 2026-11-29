@@ -235,6 +235,14 @@ func WithCorruptNotice(notice string) Option {
 	}
 }
 
+// WithStartupNotice initializes the Model with a one-time notice from the start
+// of the app, such as why the video window did not open.
+func WithStartupNotice(notice string) Option {
+	return func(m *Model) {
+		m.notices.startup = notice
+	}
+}
+
 // Model is the Bubble Tea model for ttv-tui. Infrastructure sits directly on
 // it; the rest of the state is grouped by subject. The groups are values, not
 // pointers: Bubble Tea copies Model by value and a copy must not share state.
@@ -463,6 +471,7 @@ type hostedState struct {
 type noticeState struct {
 	auth              string
 	corrupt           string
+	startup           string
 	status            string
 	statusWarns       bool
 	componentProgress bool
@@ -524,6 +533,11 @@ func (m Model) AuthNotice() string {
 // CorruptNotice returns the active one-time state corruption notice in the status bar, if any.
 func (m Model) CorruptNotice() string {
 	return m.notices.corrupt
+}
+
+// StartupNotice returns the active one-time startup notice in the status bar, if any.
+func (m Model) StartupNotice() string {
+	return m.notices.startup
 }
 
 // StatusNotice returns the active one-time status notice in the status bar, if any.
