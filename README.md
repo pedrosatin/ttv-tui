@@ -6,10 +6,16 @@
 
 Twitch in your terminal. Browse live categories and channels, watch a stream and chat, without opening a browser. Video plays through `streamlink` and `mpv`, with ad segments filtered out. You don't need an account to watch or read chat.
 
-![A Chess channel playing, with the channel list on the left and live chat on the right](docs/img/watching.svg)
+![Demo: the live categories, a filter for League of Legends, its channel list, then the top channel opens. The status bar says the video opened in a separate mpv window, and the anonymous chat fills in on the right](docs/img/demo.gif)
+
+In the terminal, video plays in its own `mpv` window. [This frame](docs/img/demo.png) shows that window next to the terminal, from the same recording. The demo is a real session without an account; [tools/demo](tools/demo/README.md) records it again.
 
 <details>
 <summary>More screenshots</summary>
+
+A Chess channel playing, with the channel list on the left and live chat on the right:
+
+![A Chess channel playing, with the channel list on the left and live chat on the right](docs/img/watching.svg)
 
 Live categories, the first screen:
 
