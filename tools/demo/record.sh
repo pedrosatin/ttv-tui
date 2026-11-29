@@ -63,6 +63,8 @@ record() {
     export DEMO_BIN="$run/bin" DEMO_LANG="$lang"
     python3 "$run/grab.py" "$sockets" "$dir/mpv.jpg" 3 &
     grab=$!
+    # Se o vhs falhar no meio, o grab e o mpv aberto pela gravação não ficam rodando.
+    trap 'kill "$grab" 2>/dev/null || true; pkill -f -- "input-ipc-server=$sockets" 2>/dev/null || true' EXIT
     vhs demo.tape
     wait "$grab"
   )
