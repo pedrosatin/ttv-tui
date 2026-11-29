@@ -530,12 +530,13 @@ func unionChannels(first, second []Channel) []Channel {
 // plataforma e devolve quantos saíram. Um login gravado com CR, LF, vírgula ou
 // "#" viraria linha ou alvo extra no IRC ao ser reaberto. Maiúsculas ASCII
 // passam, como em streamurl, porque quem consome o login já o põe em
-// minúsculas; o canal fica como estava no arquivo.
+// minúsculas; o canal fica como estava no arquivo. Plataforma com caractere de
+// controle também sai, porque ela aparece no sufixo das linhas do Ctrl+K.
 func validChannels(channels []Channel) ([]Channel, int) {
 	out := channels[:0]
 	for _, ch := range channels {
 		id := catalog.StableID(ch.Platform, ch.ID, ch.Login)
-		if validStoredID(ch.Platform, platform.LowerASCII(id)) {
+		if !platform.HasControl(ch.Platform) && validStoredID(ch.Platform, platform.LowerASCII(id)) {
 			out = append(out, ch)
 		}
 	}

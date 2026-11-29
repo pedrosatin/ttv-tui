@@ -104,3 +104,35 @@ func TestLoadFromKickComSubcaminho(t *testing.T) {
 		t.Fatalf("Discarded = %d; quero 3", st.Discarded())
 	}
 }
+
+// A plataforma do canal aparece no sufixo do Ctrl+K: com caractere de
+// controle, o favorito ou recente sai na carga e conta como descartado.
+func TestLoadFromDescartaPlataformaComControle(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	const fixture = `{
+		"favorites": [
+			{"platform": "vimeo\u001b[31m.com", "id": "canal", "login": "canal"},
+			{"platform": "vimeo.com", "id": "limpo", "login": "limpo"}
+		],
+		"recents": [
+			{"platform": "\u009b2J", "id": "x", "login": "x"},
+			{"platform": "twitch", "id": "1", "login": "gaules"}
+		]
+	}`
+	if err := os.WriteFile(path, []byte(fixture), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st, err := LoadFrom(path)
+	if err != nil {
+		t.Fatalf("LoadFrom: %v", err)
+	}
+	if len(st.Favorites) != 1 || st.Favorites[0].Platform != "vimeo.com" || st.Favorites[0].Login != "limpo" {
+		t.Fatalf("favoritos = %+v, want só limpo em vimeo.com", st.Favorites)
+	}
+	if len(st.Recents) != 1 || st.Recents[0].Login != "gaules" {
+		t.Fatalf("recentes = %+v, want só gaules", st.Recents)
+	}
+	if got := st.Discarded(); got != 2 {
+		t.Fatalf("Discarded = %d, want 2", got)
+	}
+}

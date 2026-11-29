@@ -450,3 +450,62 @@ func TestQuickOpenNomeSalvoMelhoraAPosicaoDaCategoria(t *testing.T) {
 		t.Fatalf("primeira = %q (%s), want Nova Arena pelo nome salvo Arena", cats[0].Label, cats[0].Category.ID)
 	}
 }
+
+// A plataforma de uma categoria fixada vem do arquivo de estado como texto
+// livre. O sufixo da linha do Ctrl+K não pode levar ESC ao terminal nem passar
+// da largura.
+func TestQuickOpenSufixoDePlataformaSemControle(t *testing.T) {
+	for _, plat := range []string{
+		"vimeo\x1b[31m.com",
+		"\x1b[2J\x1b[Hvimeo.com",
+		"vimeo\u009b31m.com",
+		"vimeo\x1b]0;titulo\x07.com",
+		"vimeo.com" + strings.Repeat("-longa", 20),
+	} {
+		m, _ := newScenario(t, 80, 24, WithFavoriteCategories([]store.Category{
+			{Platform: plat, ID: "arena-id", Name: "Arena"},
+		}))
+		m.list.categories = nil
+		m.list.favorites = nil
+		m.list.recents = nil
+		m.list.quickOpen.input = "arena"
+		var cat *quickOpenItem
+		for _, it := range m.quickOpenItems() {
+			if it.Kind == quickCategory && it.Category != nil && it.Category.ID == "arena-id" {
+				cat = &it
+				break
+			}
+		}
+		if cat == nil {
+			t.Fatalf("plataforma %q: categoria fixada ausente do Ctrl+K", plat)
+		}
+		for _, maxWidth := range []int{80, 40, 12} {
+			line := m.formatQuickOpenRow(*cat, "  ", maxWidth)
+			if strings.ContainsAny(line, "\x1b\x07\u009b") {
+				t.Fatalf("plataforma %q, largura %d: linha com controle: %q", plat, maxWidth, line)
+			}
+			if w := ansi.StringWidth(line); w > maxWidth {
+				t.Fatalf("plataforma %q: largura da linha = %d, máximo %d: %q", plat, w, maxWidth, line)
+			}
+			if !strings.Contains(line, "[vimeo") {
+				t.Fatalf("plataforma %q, largura %d: sufixo sumiu: %q", plat, maxWidth, line)
+			}
+		}
+	}
+}
+
+func TestQuickOpenSufixoDePlataformaVazioDepoisDeLimpar(t *testing.T) {
+	m, _ := newScenario(t, 80, 24)
+	for _, plat := range []string{"\x1b[31m", "\x1b[31m \x1b[0m", "ㅤ", "\x1b]0;x\x07"} {
+		it := quickOpenItem{
+			Kind:     quickCategory,
+			Label:    "Arena",
+			Platform: plat,
+			Category: &catalog.Category{ID: "arena-id", Name: "Arena"},
+		}
+		line := m.formatQuickOpenRow(it, "  ", 40)
+		if strings.Contains(line, "[") || strings.Contains(line, "\x1b") {
+			t.Fatalf("plataforma %q: linha = %q, want sem sufixo", plat, line)
+		}
+	}
+}

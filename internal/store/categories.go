@@ -17,13 +17,16 @@ func (c Category) Matches(other Category) bool {
 func normalizeCategories(cats []Category) []Category {
 	out := make([]Category, 0, len(cats))
 	for _, c := range cats {
-		if c.ID == "" || platform.HasControl(c.ID) {
+		// A plataforma é conferida depois de normalizada, como em validChannels:
+		// espaço ou quebra de linha só nas bordas some no TrimSpace, e o que
+		// sobra com caractere de controle descarta a categoria.
+		c.Platform = platform.Normalize(c.Platform)
+		if c.ID == "" || platform.HasControl(c.ID) || platform.HasControl(c.Platform) {
 			continue
 		}
 		if c.Name == "" {
 			c.Name = c.ID
 		}
-		c.Platform = platform.Normalize(c.Platform)
 		out = unionCategories(out, []Category{c})
 	}
 	return out
