@@ -531,7 +531,7 @@ func unionChannels(first, second []Channel) []Channel {
 // "#" viraria linha ou alvo extra no IRC ao ser reaberto. Maiúsculas ASCII
 // passam, como em streamurl, porque quem consome o login já o põe em
 // minúsculas; o canal fica como estava no arquivo. Plataforma com caractere de
-// controle também sai: ela aparece no sufixo das linhas do Ctrl+K.
+// controle também sai, porque ela aparece no sufixo das linhas do Ctrl+K.
 func validChannels(channels []Channel) ([]Channel, int) {
 	out := channels[:0]
 	for _, ch := range channels {

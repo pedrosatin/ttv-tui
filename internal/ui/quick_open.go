@@ -683,9 +683,9 @@ func (m Model) formatQuickOpenRow(it quickOpenItem, marker string, maxWidth int)
 			suffix = "  " + it.KeyLabel
 		}
 	default:
-		// A plataforma desconhecida vem do arquivo de estado como texto livre:
-		// passa pela mesma limpeza do rótulo antes de medir e de concatenar, e
-		// é cortada para deixar ao menos uma célula ao rótulo.
+		// A plataforma desconhecida vem do arquivo de estado como texto livre.
+		// Ela passa pela mesma limpeza do rótulo antes de medir e de concatenar,
+		// e é cortada para deixar ao menos uma célula ao rótulo.
 		const open, closing = " [", "]"
 		plat := visibleOrEmpty(strings.TrimSpace(sanitizeScreenText(platform.DisplayName(it.Platform))))
 		if budget := maxWidth - ansi.StringWidth(marker) - ansi.StringWidth(open+closing) - 1; plat != "" && budget > 0 {

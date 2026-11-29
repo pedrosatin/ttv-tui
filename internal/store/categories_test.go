@@ -106,7 +106,8 @@ func TestCategoriasDescartaPlataformaComControle(t *testing.T) {
 	const fixture = `{"favorites":[],"recents":[],"favorite_categories":[
 		{"platform":"vimeo\u001b[31m.com","id":"1","name":"Com ESC"},
 		{"platform":"\u009b2J","id":"2","name":"Com CSI de 8 bits"},
-		{"platform":"kick\n","id":"3","name":"Com LF"},
+		{"platform":"kick\n","id":"3","name":"Com LF na borda"},
+		{"platform":"ki\nck","id":"6","name":"Com LF no meio"},
 		{"platform":"Vimeo.com","id":"4","name":"Desconhecida limpa"},
 		{"platform":"twitch","id":"5","name":"Twitch"}
 	]}`
@@ -117,13 +118,16 @@ func TestCategoriasDescartaPlataformaComControle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(st.FavoriteCategories) != 2 {
-		t.Fatalf("categorias = %+v, want só as de ID 4 e 5", st.FavoriteCategories)
+	if len(st.FavoriteCategories) != 3 {
+		t.Fatalf("categorias = %+v, want só as de ID 3, 4 e 5", st.FavoriteCategories)
 	}
-	if got := st.FavoriteCategories[0]; got.ID != "4" || got.Platform != "vimeo.com" {
-		t.Fatalf("primeira = %+v, want ID 4 em vimeo.com", got)
+	if got := st.FavoriteCategories[0]; got.ID != "3" || got.Platform != "kick" {
+		t.Fatalf("primeira = %+v, want ID 3 em kick (LF da borda some no Normalize)", got)
 	}
-	if got := st.FavoriteCategories[1]; got.ID != "5" || got.Platform != "twitch" {
-		t.Fatalf("segunda = %+v, want ID 5 em twitch", got)
+	if got := st.FavoriteCategories[1]; got.ID != "4" || got.Platform != "vimeo.com" {
+		t.Fatalf("segunda = %+v, want ID 4 em vimeo.com", got)
+	}
+	if got := st.FavoriteCategories[2]; got.ID != "5" || got.Platform != "twitch" {
+		t.Fatalf("terceira = %+v, want ID 5 em twitch", got)
 	}
 }
