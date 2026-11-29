@@ -68,6 +68,7 @@ const (
 	actConfirm        actionID = "action.confirm"
 	actCancelConfirm  actionID = "action.cancel_confirm"
 	actQuickOpen      actionID = "action.quick_open"
+	actQuality        actionID = "action.quality"
 )
 
 // keyMode é um contexto de despacho. Uma tecla pode disparar ações diferentes em
@@ -312,6 +313,8 @@ func classicActions() []action {
 		{ID: actStopVideo, Modes: []keyMode{modeGlobal}, Section: sectionVideo, Default: []string{"ctrl+x"}},
 		// r tenta de novo o vídeo que falhou; sem ele, a lista.
 		{ID: actRetry, Modes: []keyMode{modeNormal}, Section: sectionVideo, Default: []string{"r"}},
+		// Q abre o menu de qualidade do vídeo que toca; no menu, fecha.
+		{ID: actQuality, Modes: []keyMode{modeNormal, modeMenu}, Section: sectionVideo, Default: []string{"Q"}},
 
 		// Ctrl+W cicla os layouts; Ctrl+H e Ctrl+L ligam a lista e o chat. O
 		// bubbletea entrega Ctrl+H (BS) e Backspace (DEL) como teclas distintas.

@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -86,6 +87,10 @@ type Session struct {
 	mu       sync.Mutex
 	state    State
 	lastLine string
+	// streams are the qualities streamlink offered for the target and stream
+	// the one it opened, read from its info lines (see streams.go).
+	streams []string
+	stream  string
 	// failLine is the first error line with a recognized failure class (or a
 	// later one that proves playback cannot start) and failClass that class;
 	// failHint is a fallback class set by the supervisor (e.g. the IPC socket
@@ -484,7 +489,15 @@ func (s *Session) handleLine(line string) {
 		s.note("player: " + line)
 		return
 	}
+	streams, hasStreams := parseAvailableStreams(line)
+	opening, hasOpening := parseOpeningStream(line)
 	s.mu.Lock()
+	if hasStreams {
+		s.streams = streams
+	}
+	if hasOpening {
+		s.stream = opening
+	}
 	f := FailureNone
 	if strings.Contains(strings.ToLower(line), "error") {
 		f = classifyLine(maskTarget(line, s.cfg.Target), s.traceback)
@@ -784,6 +797,8 @@ func (s *Session) emitStatusLocked() {
 		LastLine:   s.lastLine,
 		Volume:     s.volume,
 		Muted:      s.muted,
+		Streams:    slices.Clone(s.streams),
+		Stream:     s.stream,
 	}
 	if s.state == StateBreak && s.adHold {
 		ev.BreakElapsed = time.Since(s.breakAt)

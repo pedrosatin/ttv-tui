@@ -78,6 +78,8 @@ func (m Model) helpTextWidth() int {
 // configurações, onde fica o último erro, salvo com o foco num campo de texto.
 func (m Model) focusHelpSection() helpSection {
 	switch {
+	case m.player.qualityMenu.open:
+		return sectionVideo
 	case m.list.quickOpen.active, m.list.prefs.menuOpen, m.listVisible() && (m.list.search.active || m.list.filtering):
 		return sectionSearch
 	case m.chat.composing && m.Focus() == FocusChat:

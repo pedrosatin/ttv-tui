@@ -214,6 +214,8 @@ func (m Model) applyChannelSelected(msg ChannelSelectedMsg) (tea.Model, tea.Cmd)
 		}
 		m.player.target = target
 		m.player.login = label
+		m.player.qualities, m.player.quality = nil, ""
+		m.player.qualityMenu = qualityMenuState{}
 		m.player.state = PlayerStateStarting
 		m.player.lastLine = ""
 		m.player.failure = PlayerFailureNone
@@ -333,6 +335,16 @@ func (m Model) applyPlayerStatus(msg PlayerStatusMsg) (tea.Model, tea.Cmd) {
 		m.player.volume = clampPlayerVolume(msg.Volume)
 	}
 	m.player.muted = msg.Muted
+	if len(msg.Qualities) > 0 {
+		m.player.qualities = msg.Qualities
+	}
+	if msg.State == PlayerStateEnded || msg.State == PlayerStateError {
+		// Nothing plays to switch any more; the menu would offer a dead stream.
+		m.player.qualityMenu = qualityMenuState{}
+	}
+	if msg.Quality != "" {
+		m.player.quality = msg.Quality
+	}
 	if m.player.state != stateBefore || m.player.volume != volumeBefore {
 		m.clearVolumeLimitNotice()
 	}

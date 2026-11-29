@@ -70,6 +70,11 @@ type Event struct {
 	InputConfFailed bool
 	// ContainmentDegraded means Windows refused Job Object containment.
 	ContainmentDegraded bool
+	// Streams are the qualities streamlink offered, lowest first, and Stream
+	// the one it opened; both empty until streamlink has said so. Each event
+	// holds its own copy of the slice.
+	Streams []string
+	Stream  string
 }
 
 // Target describes the stream to play: the ready stream URL, optional streamlink
@@ -84,6 +89,10 @@ type Target struct {
 	Plugins    []Plugin
 	Label      string
 	NoAdSignal bool
+	// Quality is the stream streamlink opens: one name or a comma-separated
+	// fallback list, in the form config.NormalizeQuality returns. Empty (or
+	// outside that form) means best. The preview ignores it and opens worst.
+	Quality string
 }
 
 // Identity returns the session identity: Label when non-empty, otherwise URL.
@@ -154,7 +163,20 @@ type streamlinkInvocation struct {
 	env []string
 }
 
-// command builds: streamlink [plugin-dir] [extra...] <url> best --player <mpv>
+// DefaultQuality is the stream the main player opens when nothing else is set.
+const DefaultQuality = "best"
+
+// streamQuality is the stream list streamlink gets for target: its own, else
+// best. A value outside the grammar of config.NormalizeQuality never reaches
+// streamlink, where it could be read as an option.
+func streamQuality(target Target) string {
+	if q := config.NormalizeQuality(target.Quality); q != "" {
+		return q
+	}
+	return DefaultQuality
+}
+
+// command builds: streamlink [plugin-dir] [extra...] <url> <quality> --player <mpv>
 // with mpv IPC/window/hwdec flags, input.conf in the session directory and IPC
 // on the session endpoint. --no-config ignores user configs but keeps the
 // bindings compiled into mpv, so --no-input-default-bindings drops those and the
@@ -178,7 +200,7 @@ func (s streamlinkInvocation) build(target Target, layout sessionLayout, inputCo
 	args := append([]string{"--no-config", "--loglevel", "info"}, sessionExtraArgs(target, layout)...)
 	args = append(args,
 		target.URL,
-		"best",
+		streamQuality(target),
 		"--player", s.mpv,
 		"--player-args", buildPlayerArgs(mpvArgs(layout.Endpoint, inputConf)),
 	)

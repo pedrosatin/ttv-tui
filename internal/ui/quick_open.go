@@ -388,6 +388,8 @@ func (m Model) fireQuickAction(id actionID) (tea.Model, tea.Cmd) {
 		return m.keySearch()
 	case actRetry:
 		return m.keyRetry()
+	case actQuality:
+		return m.keyQuality()
 	case actPause:
 		return m.keyPause()
 	case actVolumeUp:

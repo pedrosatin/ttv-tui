@@ -335,6 +335,9 @@ func (m Model) frame() string {
 	if len(overlayLines) == 0 {
 		overlayLines = m.renderChannelFilterMenuLines(m.width)
 	}
+	if len(overlayLines) == 0 {
+		overlayLines = m.renderQualityMenuLines(m.width)
+	}
 
 	if m.hosted.host != nil && m.width > 0 && m.height > 1 {
 		return m.hostedView(m.height-1-m.footerRows(), overlayLines, status)

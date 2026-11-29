@@ -24,6 +24,7 @@
   m                   Liga ou desliga o mudo
   Ctrl+X              Encerra o vídeo
   r                   Tenta de novo o vídeo que falhou ou, sem ele, a lista
+  Q                   Escolhe a qualidade do vídeo que está tocando
 ── Janela e layout ──
   Ctrl+W              Cicla os layouts: dividido, chat, lista e foco
   Ctrl+H              Mostra ou esconde a lista
@@ -35,6 +36,5 @@
     Alt+↑             Aumenta a altura do chat sobreposto
     Alt+↓             Diminui a altura do chat sobreposto
     Alt+PgUp          Deixa o fundo do chat mais opaco
-    Alt+PgDn          Deixa o fundo do chat mais transparente
-Chat · seção 4 de 7 · Tab/→ próxima                                                                               91/102
+Chat · seção 4 de 7 · Tab/→ próxima                                                                               91/103
  ttv-tui | [pt-BR] Iniciando gaules... · vol 100 · 98.5k · Just Chatting · #gaules | Foco: chat · ? ajuda · Ctrl+Q sair

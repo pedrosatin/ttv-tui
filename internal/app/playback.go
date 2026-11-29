@@ -27,9 +27,11 @@ type playbackBridge struct {
 	registry      *provider.Registry
 	cfgStreamlink string
 	dataDir       string
-	sender        func(tea.Msg)
-	down          *components.Downloader
-	ctx           context.Context
+	// quality is the configured stream list for a target that asks for none.
+	quality string
+	sender  func(tea.Msg)
+	down    *components.Downloader
+	ctx     context.Context
 
 	mu          sync.Mutex
 	resolved    components.Result
@@ -71,6 +73,13 @@ func (b *playbackBridge) setRegistry(reg *provider.Registry) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.registry = reg
+}
+
+// setQuality sets the stream list a target opens with when it asks for none.
+func (b *playbackBridge) setQuality(quality string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.quality = quality
 }
 
 func (b *playbackBridge) setContext(ctx context.Context) {
@@ -191,12 +200,19 @@ func (b *playbackBridge) StartTarget(target ui.PlayTarget, selection uint64) tea
 			}
 		}
 	}
+	quality := target.Quality
+	if quality == "" {
+		b.mu.Lock()
+		quality = b.quality
+		b.mu.Unlock()
+	}
 	playTarget := player.Target{
 		URL:        pTarget.URL,
 		ExtraArgs:  pTarget.ExtraArgs,
 		Plugins:    playerPlugins(pTarget.Plugins),
 		Label:      pTarget.Label,
 		NoAdSignal: pTarget.NoAdSignal,
+		Quality:    quality,
 	}
 	identity := playTarget.Identity()
 	return func() tea.Msg {
@@ -524,6 +540,9 @@ func mapPlayerEvent(ev player.Event) ui.PlayerStatusMsg {
 
 		InputConfFailed:     ev.InputConfFailed,
 		ContainmentDegraded: ev.ContainmentDegraded,
+
+		Qualities: ev.Streams,
+		Quality:   ev.Stream,
 	}
 }
 

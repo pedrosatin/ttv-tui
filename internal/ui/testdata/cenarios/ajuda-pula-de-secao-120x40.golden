@@ -1,5 +1,4 @@
 === Atalhos de Teclado ===
-  Escrevendo no chat:
     Enter             Envia a mensagem
     Tab               Vai à lista e guarda o rascunho
     Esc               Sai da escrita e guarda o rascunho
@@ -13,6 +12,7 @@
   m                   Liga ou desliga o mudo
   Ctrl+X              Encerra o vídeo
   r                   Tenta de novo o vídeo que falhou ou, sem ele, a lista
+  Q                   Escolhe a qualidade do vídeo que está tocando
 ── Janela e layout ──
   Ctrl+W              Cicla os layouts: dividido, chat, lista e foco
   Ctrl+H              Mostra ou esconde a lista
@@ -36,5 +36,5 @@
   Sem cor: NO_COLOR desliga a cor · símbolos ▸ ★ ● ▶ ‖ ✖ ! mostram o estado
   Cores: verde = ●/[ao vivo] e espectadores · amarelo = pausa e ★ favorito/fixada · ciano = foco · vermelho =
     erro/[offline] · magenta = sistema · menção com sublinhado
-Janela e layout · seção 6 de 7 · Tab/→ próxima                                                                   102/102
+Janela e layout · seção 6 de 7 · Tab/→ próxima                                                                   103/103
  ttv-tui | [pt-BR] Pronto                                                                       | ? ajuda · Ctrl+Q sair

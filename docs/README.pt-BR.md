@@ -192,6 +192,7 @@ help = []
 | `Space` | Prévia do canal destacado com o foco na lista; pausa ou retoma com o foco no chat |
 | `+` `-` | Sobe ou desce o volume em 5% |
 | `m` | Liga ou desliga o mudo; a barra de status mostra `mudo` no lugar do volume |
+| `Q` | Escolhe a qualidade do vídeo que está tocando; só o vídeo reinicia |
 | `Ctrl+X` | Para o vídeo sem sair do app |
 | `Ctrl+W w` | Troca o layout: dividido (lista + chat), chat, lista, foco (nenhum painel) |
 | `Ctrl+W h` / `Ctrl+W l` | Mostra ou esconde o painel da esquerda / da direita: a lista e o chat, até `Ctrl+W x` trocar os lados |
@@ -229,7 +230,7 @@ O app guarda essas escolhas no `config.toml`.
 O app junta três ferramentas e desenha a interface em volta delas:
 
 1. **Listas.** Categorias, canais e busca vêm da API GraphQL pública que a própria twitch.tv usa. O app não registra aplicativo na Twitch.
-2. **Vídeo.** Quando você abre um canal, o app inicia o `streamlink`. Ele busca a live na melhor qualidade, descarta os trechos de anúncio e repassa o vídeo ao `mpv`. O app manda pausa, volume, mudo e parada ao `mpv` por um socket IPC JSON local.
+2. **Vídeo.** Quando você abre um canal, o app inicia o `streamlink`. Ele busca a live na melhor qualidade (ou na definida no `config.toml`), descarta os trechos de anúncio e repassa o vídeo ao `mpv`. O app manda pausa, volume, mudo e parada ao `mpv` por um socket IPC JSON local.
 3. **Chat.** O chat se conecta ao IRC da Twitch por TLS. Sem token, entra como anônimo e só lê.
 
 O app toca um canal por vez. Abrir outro canal encerra o player anterior e leva o chat para a nova sala. Cada canal guarda o próprio rascunho de mensagem até você sair do app; a troca nunca o envia, e voltar ao canal traz o rascunho de volta. `Ctrl+X` para só o vídeo, e o chat continua aberto. `Ctrl+Q` encerra o `streamlink` e o `mpv`, apaga os arquivos temporários de IPC e desconecta o chat.
@@ -360,6 +361,21 @@ Apagar o arquivo local não encerra a sessão na Twitch. Faça as duas coisas:
 Na Twitch, o `streamlink` descarta os trechos de anúncio da transmissão. Durante o intervalo, a barra de status mostra `Intervalo comercial: o vídeo volta sozinho` com uma contagem regressiva.
 
 Na Kick, o anúncio hoje passa no player do site, fora do vídeo, e a live chega ao app sem ele. O Amazon IVS, que entrega o vídeo da Kick, sabe costurar o anúncio no vídeo. Se a Kick ligar isso, o app entrega ao `streamlink` uma cópia própria do plugin da Kick, que descarta os trechos marcados como anúncio, e a barra de status mostra o intervalo como na Twitch. Se uma atualização do `streamlink` mudar o que essa cópia usa por dentro, o vídeo toca pelo plugin original da Kick, com anúncio, e o motivo aparece no terminal quando você sai do app. Veja o [ADR 0019](adr/0019-kick-filtro-de-anuncio.md).
+
+</details>
+
+<details>
+<summary><b>Como troco a qualidade do vídeo?</b></summary>
+
+Aperte `Q` com um vídeo tocando. O menu lista as qualidades que a live oferece, da maior para a menor, com a atual marcada. O `Enter` reinicia só o vídeo na qualidade escolhida; o chat e o volume ficam como estão. A escolha vale só para essa live: o próximo canal abre no padrão.
+
+O padrão é `best`. Para mudar, defina `quality` no `config.toml` com o nome de uma qualidade ou com uma lista que o `streamlink` tenta em ordem:
+
+```toml
+quality = "720p60,720p,best"
+```
+
+A prévia ao vivo sempre abre na menor qualidade.
 
 </details>
 

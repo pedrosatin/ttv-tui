@@ -604,3 +604,66 @@ func TestUpdateTwoProcessesPreservesBothChanges(t *testing.T) {
 		t.Fatalf("perdeu ajustes concorrentes: %+v", got)
 	}
 }
+
+func TestNormalizeQuality(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"", ""},
+		{"best", "best"},
+		{" 720P60 ", "720p60"},
+		{"720p60, 720p,,best", "720p60,720p,best"},
+		{"audio_only", "audio_only"},
+		{"best-unfiltered", "best-unfiltered"},
+		{"720p+", "720p+"},
+		{"-x", ""},
+		{"720p,--player=sh", ""},
+		{"720p best", ""},
+		{"720p\x00", ""},
+		{"1080p;rm", ""},
+	} {
+		if got := NormalizeQuality(tc.in); got != tc.want {
+			t.Errorf("NormalizeQuality(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestQualityRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	if err := SaveTo(path, Config{Quality: "720p60,720p,best"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadFrom(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Quality != "720p60,720p,best" {
+		t.Fatalf("Quality = %q", got.Quality)
+	}
+}
+
+func TestQualityParse(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.toml")
+	for _, tc := range []struct {
+		line    string
+		want    string
+		wantErr bool
+	}{
+		{`quality = "480p"`, "480p", false},
+		{"[player]\nquality = \"720P60, best\"", "720p60,best", false},
+		{`quality = ""`, "", false},
+		{`quality = "--player-args=x"`, "", true},
+		{`quality = "720p best"`, "", true},
+	} {
+		if err := os.WriteFile(path, []byte(tc.line+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := LoadFrom(path)
+		if (err != nil) != tc.wantErr {
+			t.Fatalf("Load(%q) err = %v, wantErr %v", tc.line, err, tc.wantErr)
+		}
+		if err == nil && got.Quality != tc.want {
+			t.Fatalf("Load(%q) Quality = %q, want %q", tc.line, got.Quality, tc.want)
+		}
+	}
+}
