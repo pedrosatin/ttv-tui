@@ -17,7 +17,7 @@ func (c Category) Matches(other Category) bool {
 func normalizeCategories(cats []Category) []Category {
 	out := make([]Category, 0, len(cats))
 	for _, c := range cats {
-		if c.ID == "" || platform.HasControl(c.ID) {
+		if c.ID == "" || platform.HasControl(c.ID) || platform.HasControl(c.Platform) {
 			continue
 		}
 		if c.Name == "" {
