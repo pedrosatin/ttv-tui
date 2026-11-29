@@ -446,6 +446,7 @@ var classicKeysAdded = map[actionID][]string{
 	actConfirm:       {"y"},
 	actCancelConfirm: {"esc", "n"},
 	actQuickOpen:     {"ctrl+k"},
+	actQuality:       {"Q"},
 }
 
 func assertClassicKeys(t *testing.T, keys keyRegistry) {

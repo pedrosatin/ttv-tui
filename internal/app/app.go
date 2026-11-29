@@ -187,6 +187,7 @@ func Run(opts Options) error {
 
 	dataDir, _ := config.DataDir()
 	playback := newPlaybackBridge(playerMgr, cfg.StreamlinkPath, dataDir)
+	playback.setQuality(cfg.Quality)
 	playback.setPreview(previewMgr)
 	playback.setRegistry(providerRegistry)
 	playback.setContext(ctx)

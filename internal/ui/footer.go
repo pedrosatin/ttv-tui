@@ -52,7 +52,7 @@ func (m Model) footerMode() footerMode {
 		return footQuickOpen
 	case m.LayoutMode() == LayoutFocus:
 		return footFocus
-	case m.list.prefs.menuOpen:
+	case m.menuOpen():
 		return footMenu
 	case m.listVisible() && m.list.search.active:
 		return footSearch
@@ -186,7 +186,7 @@ func (m Model) footerText(id actionID, use footerUse) string {
 
 // A ajuda e o menu já têm dicas próprias; terminais mínimos preservam o conteúdo.
 func (m Model) footerRows() int {
-	if m.height > 2 && !m.helpOpen() && !m.list.prefs.menuOpen {
+	if m.height > 2 && !m.helpOpen() && !m.menuOpen() {
 		return 1
 	}
 	return 0

@@ -80,7 +80,7 @@ func (m Model) handlePrefixKey(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 		}
 		return m, nil, true
 	}
-	if !slices.Contains(prefixKeys, name) || name == "g" && (m.typingField() || m.list.prefs.menuOpen || m.list.quickOpen.active) {
+	if !slices.Contains(prefixKeys, name) || name == "g" && (m.typingField() || m.menuOpen() || m.list.quickOpen.active) {
 		return m, nil, false
 	}
 	if !m.keys.prefixLiveIn(name, m.prefixActiveModes()...) {
@@ -96,7 +96,7 @@ func (m Model) handlePrefixKey(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 // disparar depois que a ajuda e a confirmação já passaram.
 func (m Model) prefixActiveModes() []keyMode {
 	modes := []keyMode{modeApp, modeGlobal, modeWindow, modeNormal}
-	if m.list.prefs.menuOpen {
+	if m.menuOpen() {
 		modes = append(modes, modeMenu)
 	}
 	if m.list.search.active {

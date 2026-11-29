@@ -318,3 +318,52 @@ func TestPlaybackBridgeStartTargetTable(t *testing.T) {
 		})
 	}
 }
+
+// The configured quality opens every channel; the one chosen in the quality
+// menu replaces it for that playback only.
+func TestPlaybackBridgeStartTargetQuality(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		configured string
+		asked      string
+		want       string
+	}{
+		{"nothing configured", "", "", ""},
+		{"configured", "720p60,best", "", "720p60,best"},
+		{"menu wins", "720p60,best", "480p", "480p"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var started player.Target
+			mgr := player.New(player.Options{
+				RuntimeDir: t.TempDir(),
+				StopWait:   100 * time.Millisecond,
+				Command: func(target player.Target, socket string) *exec.Cmd {
+					started = target
+					return exec.Command(os.Args[0], "-test.run=^$")
+				},
+			})
+			defer mgr.Close()
+			bridge := newPlaybackBridge(mgr)
+			bridge.setQuality(tc.configured)
+			target := ui.PlayTarget{Channel: catalog.Channel{Login: "gaules", Platform: platform.Twitch}, Quality: tc.asked}
+			if msg, ok := bridge.StartTarget(target, 1)().(ui.PlayerStatusMsg); !ok || msg.State == ui.PlayerStateError {
+				t.Fatalf("StartTarget = %+v", msg)
+			}
+			if started.Quality != tc.want {
+				t.Fatalf("player.Target.Quality = %q, want %q", started.Quality, tc.want)
+			}
+		})
+	}
+}
+
+func TestMapPlayerEventCarriesStreams(t *testing.T) {
+	msg := mapPlayerEvent(player.Event{
+		Generation: 2,
+		State:      player.StatePlaying,
+		Streams:    []string{"160p", "720p60", "1080p60"},
+		Stream:     "720p60",
+	})
+	if strings.Join(msg.Qualities, ",") != "160p,720p60,1080p60" || msg.Quality != "720p60" {
+		t.Fatalf("msg qualities %q, quality %q", msg.Qualities, msg.Quality)
+	}
+}

@@ -48,6 +48,9 @@ const (
 // PlayTarget describes what to play: a catalog.Channel carrying identity, platform, and optional stream URL.
 type PlayTarget struct {
 	Channel catalog.Channel
+	// Quality is the stream to open, as the quality menu offers it (720p60).
+	// Empty means the configured default.
+	Quality string
 }
 
 // PlayerStatusMsg is delivered by the injected Playback bridge whenever the
@@ -76,6 +79,10 @@ type PlayerStatusMsg struct {
 	ContainmentDegraded bool
 	// DownloadFailed marks an error that occurred while attempting to download a managed component.
 	DownloadFailed bool
+	// Qualities are the streams the channel offers, lowest first, and Quality
+	// the one playing. Both stay empty until the player has reported them.
+	Qualities []string
+	Quality   string
 }
 
 // ComponentProgressMsg reports progress of an automatic background download

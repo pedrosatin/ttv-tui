@@ -410,6 +410,11 @@ type playbackState struct {
 	// stopAfterStart is a Ctrl+X pressed during the switch. The Start reply
 	// it outran ends as stopped, and its playback is stopped again.
 	stopAfterStart bool
+	// qualities are the streams the channel offers, lowest first, and quality
+	// the one playing, as the player last reported them.
+	qualities   []string
+	quality     string
+	qualityMenu qualityMenuState
 }
 
 // chatState is the chat session, its panel and the message being composed.

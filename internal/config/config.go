@@ -43,6 +43,10 @@ type Config struct {
 	ChatOverlayHeightKeysSeen bool
 	// StreamlinkPath is an optional explicit path to the streamlink binary. TOML key: streamlink_path.
 	StreamlinkPath string
+	// Quality is the streamlink stream the main player opens: a name such as
+	// 720p60 or a comma-separated fallback list (720p60,720p,best). Empty means
+	// best. The preview always opens the lowest quality. TOML key: quality.
+	Quality string
 	// KickPusherKey replaces the Pusher application key the Kick chat connects
 	// with. Empty means the built-in one. Kick does not publish the key and may
 	// rotate it. TOML key: kick_pusher_key.
@@ -431,6 +435,9 @@ func formatTOML(cfg Config) string {
 	if cfg.StreamlinkPath != "" {
 		fmt.Fprintf(&b, "streamlink_path = %s\n", quoteTOML(cfg.StreamlinkPath))
 	}
+	if q := NormalizeQuality(cfg.Quality); q != "" {
+		fmt.Fprintf(&b, "quality = %s\n", quoteTOML(q))
+	}
 	if cfg.KickPusherKey != "" {
 		fmt.Fprintf(&b, "kick_pusher_key = %s\n", quoteTOML(cfg.KickPusherKey))
 	}
@@ -736,6 +743,15 @@ func parseTOML(input string) (Config, error) {
 				return Config{}, fmt.Errorf("line %d: key %q: %w", lineNum, key, err)
 			}
 			cfg.StreamlinkPath = val
+		case "quality", "player.quality":
+			val, err := unquoteTOML(rawVal)
+			if err != nil {
+				return Config{}, fmt.Errorf("line %d: key %q: %w", lineNum, key, err)
+			}
+			if strings.TrimSpace(val) != "" && NormalizeQuality(val) == "" {
+				return Config{}, fmt.Errorf("line %d: key %q: %w", lineNum, key, errInvalidQuality)
+			}
+			cfg.Quality = NormalizeQuality(val)
 		case "kick_pusher_key", "kick.pusher_key":
 			val, err := unquoteTOML(rawVal)
 			if err != nil {
@@ -755,6 +771,45 @@ func parseTOML(input string) (Config, error) {
 	}
 	cfg.FilterLanguages = normalizeFilterLanguages(cfg.FilterLanguages)
 	return cfg, nil
+}
+
+// errInvalidQuality explains what a quality value may hold.
+var errInvalidQuality = errors.New("expected stream names such as 720p60 or 720p60,720p,best")
+
+// NormalizeQuality returns the streamlink stream list in canonical form: the
+// names trimmed, lowercased and joined by commas, without empty entries. It
+// returns "" when the value is empty or holds anything but letters, digits, _,
+// + and -, or a name that starts with -: the value is a positional argument of
+// streamlink and must never reach it as an option.
+func NormalizeQuality(raw string) string {
+	var names []string
+	for _, part := range strings.Split(raw, ",") {
+		name := strings.ToLower(strings.TrimSpace(part))
+		if name == "" {
+			continue
+		}
+		if !validQualityName(name) {
+			return ""
+		}
+		names = append(names, name)
+	}
+	return strings.Join(names, ",")
+}
+
+// validQualityName accepts one stream name: 1080p60, audio_only, best-unfiltered, 720p+.
+func validQualityName(name string) bool {
+	if len(name) > 64 || name[0] == '-' {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '_', c == '-', c == '+':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func parseTOMLInt(raw string) (int, error) {

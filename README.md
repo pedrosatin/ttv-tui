@@ -192,6 +192,7 @@ help = []
 | `Space` | Preview the highlighted channel when the list is focused; pause or resume when the chat is focused |
 | `+` `-` | Volume up or down by 5% |
 | `m` | Mute or unmute; the status bar shows `muted` in place of the volume |
+| `Q` | Choose the video quality of the stream playing; only the video restarts |
 | `Ctrl+X` | Stop the video and stay in the app |
 | `Ctrl+W w` | Cycle layouts: split (list + chat), chat, list, focus (no panel) |
 | `Ctrl+W h` / `Ctrl+W l` | Show or hide the left / right panel: the list and the chat, until `Ctrl+W x` swaps them |
@@ -229,7 +230,7 @@ The app saves these choices in `config.toml`.
 The app ties three tools together and draws the interface around them:
 
 1. **Lists.** Categories, channels and search come from the public GraphQL API that twitch.tv itself uses. The app registers no Twitch application.
-2. **Video.** When you open a channel, the app starts `streamlink`. It fetches the stream at the best quality, drops the ad segments and pipes the video to `mpv`. The app sends pause, volume, mute and stop to `mpv` over a local JSON IPC socket.
+2. **Video.** When you open a channel, the app starts `streamlink`. It fetches the stream at the best quality (or the one set in `config.toml`), drops the ad segments and pipes the video to `mpv`. The app sends pause, volume, mute and stop to `mpv` over a local JSON IPC socket.
 3. **Chat.** The chat connects to Twitch IRC over TLS. Without a token it logs in anonymously and only reads.
 
 The app plays one channel at a time. Opening another channel stops the old player and moves the chat to the new room. Each channel keeps its own message draft until you quit; switching never sends it, and going back brings it back. `Ctrl+X` stops only the video, and the chat stays open. `Ctrl+Q` stops `streamlink` and `mpv`, removes the temporary IPC files and disconnects the chat.
@@ -360,6 +361,21 @@ Deleting the local file does not end the session on Twitch. Do both:
 On Twitch, `streamlink` drops the ad segments from the stream. During an ad break, the status bar shows `Ad break: the video resumes on its own` with a countdown.
 
 On Kick, ads run in the site's player today, not in the video, so a Kick stream reaches the app without them. Amazon IVS, which delivers Kick's video, can stitch ads into it. If Kick turns that on, the app gives `streamlink` its own copy of the Kick plugin, which drops the segments marked as ads, and the status bar shows the ad break as on Twitch. If a `streamlink` update changes the parts that copy builds on, the video plays through the stock Kick plugin, ads included, and the reason is printed when you quit the app. See [ADR 0019](docs/adr/0019-kick-filtro-de-anuncio.md).
+
+</details>
+
+<details>
+<summary><b>How do I change the video quality?</b></summary>
+
+Press `Q` while a video plays. The menu lists the qualities the stream offers, best first, with the one playing marked. `Enter` restarts only the video in the quality you chose; the chat and the volume stay. The choice holds for that stream only: the next channel opens at the default.
+
+The default is `best`. To change it, set `quality` in `config.toml` to a stream name or to a list that `streamlink` tries in order:
+
+```toml
+quality = "720p60,720p,best"
+```
+
+The live preview always opens at the lowest quality.
 
 </details>
 

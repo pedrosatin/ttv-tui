@@ -30,6 +30,7 @@ var allowedExceptions = map[string]bool{
 	"ctrl+w <": true,
 	"ctrl+w >": true,
 	"L":        true,
+	"Q":        true,
 	"g c":      true,
 	"g f":      true,
 	"g r":      true,
@@ -310,6 +311,8 @@ var allowedExceptions = map[string]bool{
 	"encerrado":       true,
 	// Streamlink log severity token; protocol data, never localized.
 	"[info]": true,
+	// Streamlink stream name; the quality menu shows quality.audio_only for it.
+	"audio_only": true,
 	// Player failure classes (mirror internal/player.Failure)
 	"offline":            true,
 	"network":            true,

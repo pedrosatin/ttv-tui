@@ -115,7 +115,7 @@ func (m Model) hiddenListKey(msg tea.KeyMsg) bool {
 // hiddenListAction diz se a ação mexe na lista enquanto ela está oculta. A
 // tecla e o seletor rápido usam a mesma regra.
 func (m Model) hiddenListAction(id actionID) bool {
-	if m.listVisible() || m.list.prefs.menuOpen || (m.chat.composing && m.chatColumnVisible()) {
+	if m.listVisible() || m.menuOpen() || (m.chat.composing && m.chatColumnVisible()) {
 		return false
 	}
 	switch id {
