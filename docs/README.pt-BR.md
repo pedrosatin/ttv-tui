@@ -6,10 +6,16 @@
 
 Twitch no terminal. Navegue por categorias e canais ao vivo, assista e converse no chat sem abrir o navegador. O vídeo toca pelo `streamlink` e pelo `mpv`, com os trechos de anúncio filtrados. Para assistir e ler o chat, você não precisa de conta.
 
-![Um canal de xadrez tocando, com a lista de canais à esquerda e o chat ao vivo à direita](img/watching.pt-BR.svg)
+![Demonstração: as categorias ao vivo, um filtro por League of Legends, a lista de canais dela e o canal mais assistido abrindo. A barra de status avisa que o vídeo abriu numa janela separada do mpv, e o chat anônimo vai aparecendo à direita](img/demo.pt-BR.gif)
+
+No terminal, o vídeo toca numa janela própria do `mpv`. [Este quadro](img/demo.pt-BR.png) mostra essa janela ao lado do terminal, na mesma gravação. A demonstração é uma sessão real, sem conta; [tools/demo](../tools/demo/README.md) grava de novo.
 
 <details>
 <summary>Mais capturas</summary>
+
+Um canal de xadrez tocando, com a lista de canais à esquerda e o chat ao vivo à direita:
+
+![Um canal de xadrez tocando, com a lista de canais à esquerda e o chat ao vivo à direita](img/watching.pt-BR.svg)
 
 Categorias ao vivo, a primeira tela:
 
