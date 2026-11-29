@@ -117,15 +117,28 @@ func TestQualidadeSemVideoAvisa(t *testing.T) {
 	}
 }
 
-// Com a lista e o player parados por Ctrl+X com o menu aberto, Enter não
-// reabre o vídeo.
+// Ctrl+X com o menu aberto para o vídeo e fecha o menu, sem trocar a
+// qualidade de nada.
 func TestQualidadeDepoisDeParar(t *testing.T) {
 	m, w := newScenario(t, 120, 40)
-	m = play(t, playingWithQualities(t, m), "Q j ctrl+x enter")
-	if len(w.playback.started) != 1 {
-		t.Fatalf("player abriu %q depois de parado", w.playback.started)
-	}
+	m = play(t, playingWithQualities(t, m), "Q j ctrl+x")
 	if m.QualityMenuOpen() {
-		t.Fatal("o menu ficou aberto")
+		t.Fatal("Ctrl+X deixou o menu aberto")
+	}
+	if w.playback.stopped != 1 || len(w.playback.started) != 1 {
+		t.Fatalf("parado %d, aberturas %q; quer parado uma vez e só a primeira abertura", w.playback.stopped, w.playback.started)
+	}
+}
+
+// O vídeo que falha ou termina com o menu aberto fecha o menu: não há mais o
+// que trocar.
+func TestQualidadeFechaQuandoOVideoAcaba(t *testing.T) {
+	for _, state := range []PlayerState{PlayerStateError, PlayerStateEnded} {
+		m, _ := newScenario(t, 120, 40)
+		m = play(t, playingWithQualities(t, m), "Q")
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: state, Login: "gaules", Failure: PlayerFailureNetwork})
+		if m.QualityMenuOpen() {
+			t.Fatalf("%s: o menu ficou aberto", state)
+		}
 	}
 }

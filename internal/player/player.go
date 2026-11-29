@@ -71,8 +71,8 @@ type Event struct {
 	// ContainmentDegraded means Windows refused Job Object containment.
 	ContainmentDegraded bool
 	// Streams are the qualities streamlink offered, lowest first, and Stream
-	// the one it opened; both empty until streamlink has said so. The slice is
-	// never modified after it is emitted.
+	// the one it opened; both empty until streamlink has said so. Each event
+	// holds its own copy of the slice.
 	Streams []string
 	Stream  string
 }

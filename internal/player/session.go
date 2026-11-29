@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -796,7 +797,7 @@ func (s *Session) emitStatusLocked() {
 		LastLine:   s.lastLine,
 		Volume:     s.volume,
 		Muted:      s.muted,
-		Streams:    s.streams,
+		Streams:    slices.Clone(s.streams),
 		Stream:     s.stream,
 	}
 	if s.state == StateBreak && s.adHold {

@@ -93,6 +93,8 @@ func (m Model) keyStopVideo() (tea.Model, tea.Cmd) {
 	if m.playback == nil {
 		return m, nil
 	}
+	// The quality menu belongs to the video that is about to stop.
+	m = m.closeQualityMenu()
 	var cmds []tea.Cmd
 	if m.previewOpen() {
 		if stop := m.closePreview(); stop != nil {

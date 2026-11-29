@@ -64,6 +64,11 @@ var uxModes = []uxMode{
 	{name: "escrita", reach: func(t *testing.T, m Model) Model {
 		return play(t, focusChat(t, openGaulesWithChat(t, m)), "i o i")
 	}, focusVisible: textOnScreen("oi" + composeCursor)},
+	{name: "qualidade", reach: func(t *testing.T, m Model) Model {
+		return play(t, playingWithQualities(t, m), "Q")
+	}, focusVisible: func(m Model, rows []string) bool {
+		return textOnScreen("▸ (•) 1080p60")(m, rows)
+	}},
 	{name: "ajuda", reach: func(t *testing.T, m Model) Model { return play(t, m, "?") }, focusVisible: func(m Model, rows []string) bool {
 		return textOnScreen(m.t("help.title"))(m, rows)
 	}},

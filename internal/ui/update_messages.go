@@ -338,6 +338,10 @@ func (m Model) applyPlayerStatus(msg PlayerStatusMsg) (tea.Model, tea.Cmd) {
 	if len(msg.Qualities) > 0 {
 		m.player.qualities = msg.Qualities
 	}
+	if msg.State == PlayerStateEnded || msg.State == PlayerStateError {
+		// Nothing plays to switch any more; the menu would offer a dead stream.
+		m.player.qualityMenu = qualityMenuState{}
+	}
 	if msg.Quality != "" {
 		m.player.quality = msg.Quality
 	}

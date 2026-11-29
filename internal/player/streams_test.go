@@ -40,6 +40,9 @@ func TestParseOpeningStream(t *testing.T) {
 		{"[cli][info] Opening stream: 720p60 (hls)", "720p60", true},
 		{"[cli][info] Opening stream: audio_only (hls)", "audio_only", true},
 		{"[cli][info] Opening stream: --x (hls)", "", false},
+		{"[cli][info] Opening stream: Filtering out segments and pausing stream output (hls)", "", false},
+		{"[cli][info] Opening stream: Resuming stream output (hls)", "", false},
+		{"[cli][info] Opening stream: 720p60", "", false},
 		{"[cli][info] Opening stream:", "", false},
 		{"[cli][info] Starting player: mpv", "", false},
 	} {
@@ -62,6 +65,7 @@ func TestSessionEventCarriesStreams(t *testing.T) {
 	s.handleLine("[cli][info] Available streams: audio_only, 160p (worst), 720p60, 1080p60 (best)")
 	s.handleLine("[cli][info] Opening stream: 720p60 (hls)")
 	s.handleLine("[cli][info] Starting player: mpv")
+	s.handleLine("[cli][info] Opening stream: Filtering out segments and pausing stream output (hls)")
 	s.emitStatus()
 
 	if len(events) != 1 {
@@ -76,6 +80,11 @@ func TestSessionEventCarriesStreams(t *testing.T) {
 	}
 	if s.failClass != FailureNone {
 		t.Fatalf("info lines classified as %q", s.failClass)
+	}
+	// The event holds its own copy: the session's list never changes under it.
+	ev.Streams[0] = "x"
+	if s.streams[0] != "audio_only" {
+		t.Fatal("Event.Streams shares the session's slice")
 	}
 }
 

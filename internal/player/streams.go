@@ -40,13 +40,20 @@ func parseAvailableStreams(line string) (streams []string, ok bool) {
 	return streams, true
 }
 
-// parseOpeningStream returns the stream name of an "Opening stream" line.
+// parseOpeningStream returns the stream name of an "Opening stream" line. Only
+// the exact form "<name> (<protocol>)" counts: the same marker also comes
+// before free text, as in "Opening stream: Filtering out segments and pausing
+// stream output (hls)", whose first word is no stream.
 func parseOpeningStream(line string) (string, bool) {
 	_, rest, found := strings.Cut(line, openingStreamMarker)
 	if !found {
 		return "", false
 	}
-	name := streamName(rest)
+	fields := strings.Fields(rest)
+	if len(fields) != 2 || !strings.HasPrefix(fields[1], "(") || !strings.HasSuffix(fields[1], ")") {
+		return "", false
+	}
+	name := streamName(fields[0])
 	return name, name != ""
 }
 
