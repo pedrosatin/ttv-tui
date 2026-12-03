@@ -46,6 +46,7 @@ fi
 # Extrai o hash SHA-256 pelo nome exato: o checksums.txt também lista ttv-tui-window_*.
 sha_amd64=$(awk -v name="ttv-tui_${version}_linux_amd64.tar.gz" '$2 == name {print $1; exit}' "$checksums_file")
 sha_arm64=$(awk -v name="ttv-tui_${version}_linux_arm64.tar.gz" '$2 == name {print $1; exit}' "$checksums_file")
+sha_window=$(awk -v name="ttv-tui-window_${version}_linux_amd64.tar.gz" '$2 == name {print $1; exit}' "$checksums_file")
 
 if [[ -z "$sha_amd64" || ! "$sha_amd64" =~ ^[a-fA-F0-9]{64}$ ]]; then
   echo "Erro: não foi possível encontrar checksum SHA-256 válido para linux_amd64 em '$checksums_file'" >&2
@@ -57,11 +58,23 @@ if [[ -z "$sha_arm64" || ! "$sha_arm64" =~ ^[a-fA-F0-9]{64}$ ]]; then
   exit 1
 fi
 
+if [[ -z "$sha_window" || ! "$sha_window" =~ ^[a-fA-F0-9]{64}$ ]]; then
+  echo "Erro: não foi possível encontrar checksum SHA-256 válido para a janela linux_amd64 em '$checksums_file'" >&2
+  exit 1
+fi
+
 # Reescreve pkgver, pkgrel e os sha256sums de forma determinística
-awk -v ver="$version" -v sha_x86="$sha_amd64" -v sha_arm="$sha_arm64" '
+# sha256sums_x86_64 segue a ordem de source_x86_64: ttv-tui e depois a janela.
+awk -v ver="$version" -v sha_x86="$sha_amd64" -v sha_win="$sha_window" -v sha_arm="$sha_arm64" '
+  skip { if (/\)/) skip = 0; next }
   /^pkgver=/ { print "pkgver=" ver; next }
   /^pkgrel=/ { print "pkgrel=1"; next }
-  /^sha256sums_x86_64=/ { print "sha256sums_x86_64=(\x27" sha_x86 "\x27)"; next }
+  /^sha256sums_x86_64=/ {
+    print "sha256sums_x86_64=(\x27" sha_x86 "\x27"
+    print "                   \x27" sha_win "\x27)"
+    skip = !/\)/
+    next
+  }
   /^sha256sums_aarch64=/ { print "sha256sums_aarch64=(\x27" sha_arm "\x27)"; next }
   { print }
 ' "$pkgbuild_file" > "${pkgbuild_file}.tmp"
