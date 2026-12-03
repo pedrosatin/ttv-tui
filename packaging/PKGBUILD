@@ -7,13 +7,14 @@
 # com os hashes SHA-256 do arquivo checksums.txt publicado no release do GitHub.
 
 pkgname=ttv-tui-bin
-pkgver=0.9.0
+pkgver=0.12.0
 pkgrel=1
 pkgdesc="Twitch no terminal: navegue por categorias, assista canais e converse no chat"
 arch=('x86_64' 'aarch64')
 url="https://github.com/pedrosatin/ttv-tui"
 license=('MIT')
 depends=('streamlink' 'mpv')
+depends_x86_64=('sdl3' 'libglvnd')
 optdepends=(
   'sqlite: necessário apenas para ttv-tui login --from-browser'
   'xdg-terminal-exec: para abrir pelo atalho de desktop (.desktop)'
@@ -21,14 +22,20 @@ optdepends=(
 provides=('ttv-tui')
 conflicts=('ttv-tui')
 
-source_x86_64=("${url}/releases/download/v${pkgver}/ttv-tui_${pkgver}_linux_amd64.tar.gz")
+source_x86_64=("${url}/releases/download/v${pkgver}/ttv-tui_${pkgver}_linux_amd64.tar.gz"
+               "${url}/releases/download/v${pkgver}/ttv-tui-window_${pkgver}_linux_amd64.tar.gz")
 source_aarch64=("${url}/releases/download/v${pkgver}/ttv-tui_${pkgver}_linux_arm64.tar.gz")
 
-sha256sums_x86_64=('6da5bc3e9b5f5d358037a679f60f1e95b9e002c63f64f48f9cf0495e803a5570')
-sha256sums_aarch64=('36e58f6c74ac0d6ebd69cb949cf47eaf27f41987fa996aa23ac2b3ed179e3722')
+sha256sums_x86_64=('c0e82c36db84976dc781a0ed811be663c5bc9e6ea2fefe9ee6564c6238243c6a'
+                   '2f3b67d582b9eb63490e06792ccb19879fb1f190b7e74375d235ee966131eeef')
+sha256sums_aarch64=('0b8b9eb93970514e7fea9d479cc8638d0f4c251c6d333ce6162d27fca1768a69')
 
 package() {
   install -Dm755 "${srcdir}/ttv-tui" "${pkgdir}/usr/bin/ttv-tui"
+  # A release só traz a janela para Linux amd64.
+  if [[ "$CARCH" == x86_64 ]]; then
+    install -Dm755 "${srcdir}/ttv-tui-window" "${pkgdir}/usr/bin/ttv-tui-window"
+  fi
   install -Dm644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
   install -Dm644 "${srcdir}/README.md" "${pkgdir}/usr/share/doc/${pkgname}/README.md"
 

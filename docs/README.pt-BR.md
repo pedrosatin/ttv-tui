@@ -64,7 +64,7 @@ Depois coloque o `ttv-tui` no `PATH`.
 go install github.com/pedrosatin/ttv-tui/cmd/ttv-tui@latest
 ```
 
-**Arch Linux.** O pacote do AUR ainda não foi publicado. Compile pelo PKGBUILD:
+**Arch Linux.** O pacote do AUR ainda não foi publicado. Compile pelo PKGBUILD, que no x86_64 também instala o `ttv-tui-window`:
 
 ```bash
 cd packaging && makepkg -si
