@@ -66,18 +66,19 @@ type copyResultMsg struct {
 	gen       uint64
 	method    string
 	err       error
-	chatMsg   ChatMessage
+	chatMsg   catalog.ChatMessage
 	plaintext string
 }
 
 // formatChatCopyText returns the clipboard payload for msg: "author: text" for
 // chat lines, or the body alone for system/notice lines. Layout markers from
 // the panel (selection lead, │, padding) are never included.
-func formatChatCopyText(msg ChatMessage) string {
+func formatChatCopyText(msg catalog.ChatMessage) string {
 	body := strings.TrimSpace(sanitizeChatText(msg.Body))
 	switch msg.Kind {
 	case catalog.ChatMessageSystem, catalog.ChatMessageNotice:
 		return truncateUTF8Bytes(body, osc52MaxBytes)
+	case catalog.ChatMessageChat:
 	}
 	name := strings.TrimSpace(sanitizeChatText(msg.DisplayName))
 	if name == "" {
@@ -243,7 +244,7 @@ func (m Model) applyCopyResult(msg copyResultMsg) (Model, tea.Cmd) {
 	})
 }
 
-func (m Model) formatCopyNotice(msg ChatMessage, plaintext, method string) string {
+func (m Model) formatCopyNotice(msg catalog.ChatMessage, plaintext, method string) string {
 	preview := truncateRunes(formatChatCopyText(msg), copyPreviewRunes)
 	if method == clipboardMethodOSC52 {
 		return fmt.Sprintf(m.t("chat.copy.sent_terminal"), preview)
@@ -255,6 +256,7 @@ func (m Model) formatCopyNotice(msg ChatMessage, plaintext, method string) strin
 	switch msg.Kind {
 	case catalog.ChatMessageSystem, catalog.ChatMessageNotice:
 		return fmt.Sprintf(m.t("chat.copy.done_text_via"), method, preview)
+	case catalog.ChatMessageChat:
 	}
 	if name == "" {
 		return fmt.Sprintf(m.t("chat.copy.done_text_via"), method, preview)

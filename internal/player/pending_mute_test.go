@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // SetMute while ipcConn is nil must keep the wish so applyPlaybackBaseline
@@ -15,7 +17,7 @@ import (
 func TestSetMuteWithoutIPCKeepsWishForBaseline(t *testing.T) {
 	s := &Session{
 		cfg:     sessionConfig{WriteWait: time.Second, Volume: 80},
-		state:   StateStarting,
+		state:   catalog.PlayerStateStarting,
 		pending: make(map[int64]pendingCommand),
 		volume:  80,
 	}

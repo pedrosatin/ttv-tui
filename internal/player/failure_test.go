@@ -10,54 +10,56 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestClassifyLine(t *testing.T) {
 	cases := []struct {
 		line string
-		want Failure
+		want catalog.PlayerFailure
 	}{
-		{"error: No playable streams found on this URL: https://www.twitch.tv/xqc", FailureOffline},
-		{"error: Unable to open URL: https://gql.twitch.tv/gql (HTTPSConnectionPool(host='gql.twitch.tv', port=443): Max retries exceeded with url: /gql (Caused by NameResolutionError(\"Failed to resolve 'gql.twitch.tv' ([Errno -2] Name or service not known)\")))", FailureNetwork},
-		{"error: Unable to open URL: https://gql.twitch.tv/gql (HTTPSConnectionPool(host='gql.twitch.tv', port=443): Max retries exceeded with url: /gql (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"Failed to establish a new connection: [Errno 111] Connection refused\"))))", FailureNetwork},
-		{"error: Unable to open URL: https://gql.twitch.tv/gql (HTTPSConnectionPool(host='gql.twitch.tv', port=443): Max retries exceeded with url: /gql (Caused by ConnectTimeoutError(<HTTPSConnection(host='gql.twitch.tv', port=443) at 0x7f>, 'Connection to gql.twitch.tv timed out. (connect timeout=0.001)')))", FailureTimeout},
-		{"error: Failed to start player: mpv (Player executable not found)", FailureMPVMissing},
-		{"error: No plugin can handle URL: https://example.com/unsupported", FailureNoPlugin},
+		{"error: No playable streams found on this URL: https://www.twitch.tv/xqc", catalog.PlayerFailureOffline},
+		{"error: Unable to open URL: https://gql.twitch.tv/gql (HTTPSConnectionPool(host='gql.twitch.tv', port=443): Max retries exceeded with url: /gql (Caused by NameResolutionError(\"Failed to resolve 'gql.twitch.tv' ([Errno -2] Name or service not known)\")))", catalog.PlayerFailureNetwork},
+		{"error: Unable to open URL: https://gql.twitch.tv/gql (HTTPSConnectionPool(host='gql.twitch.tv', port=443): Max retries exceeded with url: /gql (Caused by ProxyError('Unable to connect to proxy', NewConnectionError(\"Failed to establish a new connection: [Errno 111] Connection refused\"))))", catalog.PlayerFailureNetwork},
+		{"error: Unable to open URL: https://gql.twitch.tv/gql (HTTPSConnectionPool(host='gql.twitch.tv', port=443): Max retries exceeded with url: /gql (Caused by ConnectTimeoutError(<HTTPSConnection(host='gql.twitch.tv', port=443) at 0x7f>, 'Connection to gql.twitch.tv timed out. (connect timeout=0.001)')))", catalog.PlayerFailureTimeout},
+		{"error: Failed to start player: mpv (Player executable not found)", catalog.PlayerFailureMPVMissing},
+		{"error: No plugin can handle URL: https://example.com/unsupported", catalog.PlayerFailureNoPlugin},
 		// Kick: the API still lists the channel as live and the IVS playlist is gone.
-		{"error: Unable to open URL: https://fa723fc1b171.us-west-2.playback.live-video.net/api/video/v1/us-west-2.196233775518.channel.DsuAwCgUc9Bh.m3u8?token=REDACTED (404 Client Error: Not Found for url: https://fa723fc1b171.us-west-2.playback.live-video.net/api/video/v1/us-west-2.196233775518.channel.DsuAwCgUc9Bh.m3u8?token=REDACTED)", FailureOffline},
+		{"error: Unable to open URL: https://fa723fc1b171.us-west-2.playback.live-video.net/api/video/v1/us-west-2.196233775518.channel.DsuAwCgUc9Bh.m3u8?token=REDACTED (404 Client Error: Not Found for url: https://fa723fc1b171.us-west-2.playback.live-video.net/api/video/v1/us-west-2.196233775518.channel.DsuAwCgUc9Bh.m3u8?token=REDACTED)", catalog.PlayerFailureOffline},
 		// Kick: no channel has that name (streamlink 8.6.2, real output).
-		{"error: Error while querying Kick API: 404 Client Error: Not Found for url: https://kick.com/api/v2/channels/zzzz-nao-existe-9981x/livestream", FailureOffline},
+		{"error: Error while querying Kick API: 404 Client Error: Not Found for url: https://kick.com/api/v2/channels/zzzz-nao-existe-9981x/livestream", catalog.PlayerFailureOffline},
 		// The site refused the request (streamlink 8.6.2, real output for a playlist without its token).
-		{"error: Unable to open URL: https://fa723fc1b171.us-west-2.playback.live-video.net/api/video/v1/us-west-2.196233775518.channel.DsuAwCgUc9Bh.m3u8 (403 Client Error: Forbidden for url: https://fa723fc1b171.us-west-2.playback.live-video.net/api/video/v1/us-west-2.196233775518.channel.DsuAwCgUc9Bh.m3u8)", FailureBlocked},
-		{"error: Error while querying Kick API: 403 Client Error: Forbidden for url: https://kick.com/api/v2/channels/xqc/livestream", FailureBlocked},
+		{"error: Unable to open URL: https://fa723fc1b171.us-west-2.playback.live-video.net/api/video/v1/us-west-2.196233775518.channel.DsuAwCgUc9Bh.m3u8 (403 Client Error: Forbidden for url: https://fa723fc1b171.us-west-2.playback.live-video.net/api/video/v1/us-west-2.196233775518.channel.DsuAwCgUc9Bh.m3u8)", catalog.PlayerFailureBlocked},
+		{"error: Error while querying Kick API: 403 Client Error: Forbidden for url: https://kick.com/api/v2/channels/xqc/livestream", catalog.PlayerFailureBlocked},
 		// Kick answered 403 and streamlink 8.6.2 found no browser for the
 		// challenge (real output: webbrowser/webbrowser.py, logged by plugins/kick.py).
-		{"[plugins.kick][error] Could not find Chromium-based web browser executable: Please set the path to a supported web browser using --webbrowser-executable", FailureBrowserMissing},
+		{"[plugins.kick][error] Could not find Chromium-based web browser executable: Please set the path to a supported web browser using --webbrowser-executable", catalog.PlayerFailureBrowserMissing},
 		// The same with --webbrowser-executable pointing at nothing. The path
 		// comes from the config and must not decide the class.
-		{"[plugins.kick][error] Invalid web browser executable: /home/u/timeout/no playable streams found/chromium", FailureBrowserMissing},
+		{"[plugins.kick][error] Invalid web browser executable: /home/u/timeout/no playable streams found/chromium", catalog.PlayerFailureBrowserMissing},
 		// The same words outside the whole kick line are third-party text: another
 		// logger, another level, text before it, or a player path that contains
 		// the phrase.
-		{"[outro.logger][error] Invalid web browser executable: /opt/chrome", FailureNone},
-		{"[plugins.kick][warning] Invalid web browser executable: /opt/chrome", FailureNone},
-		{"x [plugins.kick][error] Could not find Chromium-based web browser executable: Please set the path to a supported web browser using --webbrowser-executable", FailureNone},
-		{"[plugins.kick][error] Invalid web browser executable: ", FailureNone},
-		{"bash: streamlink: command not found", FailureStreamlinkMissing},
-		{"error: Unable to validate response text: ValidationError(dict): Key 'data' not found in <dict>", FailureStreamlinkBroken},
-		{"streamlink.exceptions.PluginError: Unable to parse manifest", FailureStreamlinkBroken},
-		{"ModuleNotFoundError: No module named 'streamlink.compat'", FailureStreamlinkBroken},
-		{"AppRun: error while loading shared libraries: libpython3.so: cannot open shared object file", FailureStreamlinkBroken},
+		{"[outro.logger][error] Invalid web browser executable: /opt/chrome", catalog.PlayerFailureNone},
+		{"[plugins.kick][warning] Invalid web browser executable: /opt/chrome", catalog.PlayerFailureNone},
+		{"x [plugins.kick][error] Could not find Chromium-based web browser executable: Please set the path to a supported web browser using --webbrowser-executable", catalog.PlayerFailureNone},
+		{"[plugins.kick][error] Invalid web browser executable: ", catalog.PlayerFailureNone},
+		{"bash: streamlink: command not found", catalog.PlayerFailureStreamlinkMissing},
+		{"error: Unable to validate response text: ValidationError(dict): Key 'data' not found in <dict>", catalog.PlayerFailureStreamlinkBroken},
+		{"streamlink.exceptions.PluginError: Unable to parse manifest", catalog.PlayerFailureStreamlinkBroken},
+		{"ModuleNotFoundError: No module named 'streamlink.compat'", catalog.PlayerFailureStreamlinkBroken},
+		{"AppRun: error while loading shared libraries: libpython3.so: cannot open shared object file", catalog.PlayerFailureStreamlinkBroken},
 		// A plugin failure that names a network or offline cause keeps that cause.
-		{"error: Unable to validate response text: Max retries exceeded with url: /gql", FailureNetwork},
-		{"error: PluginError: No playable streams found on this URL", FailureOffline},
-		{"[plugins.youtube][error] Could not get video info - LOGIN_REQUIRED: Sign in to confirm you're not a bot", FailureBotCheck},
-		{"[plugins.youtube][error] Could not get video info - LOGIN_REQUIRED: Sign in to confirm your age", FailureLoginRequired},
-		{"[plugins.youtube][error] Could not get video info - LOGIN_REQUIRED", FailureLoginRequired},
-		{"[plugins.youtube][error] Could not get video info - LIVE_STREAM_OFFLINE: This live stream recording is not available.", FailureOffline},
-		{"error: This plugin does not support VOD content, try yt-dlp instead", FailureVOD},
-		{"[cli][info] Found matching plugin twitch for URL https://www.twitch.tv/xqc", FailureNone},
-		{"", FailureNone},
+		{"error: Unable to validate response text: Max retries exceeded with url: /gql", catalog.PlayerFailureNetwork},
+		{"error: PluginError: No playable streams found on this URL", catalog.PlayerFailureOffline},
+		{"[plugins.youtube][error] Could not get video info - LOGIN_REQUIRED: Sign in to confirm you're not a bot", catalog.PlayerFailureBotCheck},
+		{"[plugins.youtube][error] Could not get video info - LOGIN_REQUIRED: Sign in to confirm your age", catalog.PlayerFailureLoginRequired},
+		{"[plugins.youtube][error] Could not get video info - LOGIN_REQUIRED", catalog.PlayerFailureLoginRequired},
+		{"[plugins.youtube][error] Could not get video info - LIVE_STREAM_OFFLINE: This live stream recording is not available.", catalog.PlayerFailureOffline},
+		{"error: This plugin does not support VOD content, try yt-dlp instead", catalog.PlayerFailureVOD},
+		{"[cli][info] Found matching plugin twitch for URL https://www.twitch.tv/xqc", catalog.PlayerFailureNone},
+		{"", catalog.PlayerFailureNone},
 	}
 	for _, c := range cases {
 		if got := ClassifyLine(c.line); got != c.want {
@@ -81,8 +83,8 @@ func TestPerSegmentHTTPErrorsAreNotFatal(t *testing.T) {
 	}
 	for _, line := range lines {
 		got := ClassifyLine(line)
-		if got != FailureNetwork {
-			t.Errorf("ClassifyLine(%q) = %q, want %q", line, got, FailureNetwork)
+		if got != catalog.PlayerFailureNetwork {
+			t.Errorf("ClassifyLine(%q) = %q, want %q", line, got, catalog.PlayerFailureNetwork)
 		}
 		if isFatalLine(got) {
 			t.Errorf("isFatalLine(ClassifyLine(%q)) = true: one segment ends the session", line)
@@ -94,22 +96,22 @@ func TestPerSegmentHTTPErrorsAreNotFatal(t *testing.T) {
 // dead network or a URL without a plugin from undoing a streamlink update: of
 // every failure class, only the build's own failure counts.
 func TestOnlyStreamlinkFailuresBlameTheBuild(t *testing.T) {
-	cases := map[Failure]bool{
-		FailureNone:              false,
-		FailureOffline:           false,
-		FailureNetwork:           false,
-		FailureTimeout:           false,
-		FailureStreamlinkMissing: false,
-		FailureMPVMissing:        false,
-		FailureNoPlugin:          false,
-		FailureBlocked:           false,
-		FailureBrowserMissing:    false,
-		FailureVOD:               false,
-		FailureBotCheck:          false,
-		FailureLoginRequired:     false,
-		FailureUnknown:           false,
-		FailureUnrecognizedExit:  false,
-		FailureStreamlinkBroken:  true,
+	cases := map[catalog.PlayerFailure]bool{
+		catalog.PlayerFailureNone:              false,
+		catalog.PlayerFailureOffline:           false,
+		catalog.PlayerFailureNetwork:           false,
+		catalog.PlayerFailureTimeout:           false,
+		catalog.PlayerFailureStreamlinkMissing: false,
+		catalog.PlayerFailureMPVMissing:        false,
+		catalog.PlayerFailureNoPlugin:          false,
+		catalog.PlayerFailureBlocked:           false,
+		catalog.PlayerFailureBrowserMissing:    false,
+		catalog.PlayerFailureVOD:               false,
+		catalog.PlayerFailureBotCheck:          false,
+		catalog.PlayerFailureLoginRequired:     false,
+		catalog.PlayerFailureUnknown:           false,
+		catalog.PlayerFailureUnrecognizedExit:  false,
+		catalog.PlayerFailureStreamlinkBroken:  true,
 	}
 	for f, want := range cases {
 		if got := f.BlamesStreamlink(); got != want {
@@ -152,36 +154,36 @@ func TestRealFailuresOfflineAndNetworkDoNotBlameTheBuild(t *testing.T) {
 }
 
 func TestFailureOfStartErrors(t *testing.T) {
-	if got := FailureOf(&MissingToolError{Tool: "mpv"}); got != FailureMPVMissing {
+	if got := FailureOf(&MissingToolError{Tool: "mpv"}); got != catalog.PlayerFailureMPVMissing {
 		t.Fatalf("mpv missing = %q", got)
 	}
-	if got := FailureOf(&MissingToolError{Tool: "mpv.exe"}); got != FailureMPVMissing {
+	if got := FailureOf(&MissingToolError{Tool: "mpv.exe"}); got != catalog.PlayerFailureMPVMissing {
 		t.Fatalf("mpv.exe missing = %q", got)
 	}
-	if got := FailureOf(&MissingToolError{Tool: "mpv.com"}); got != FailureMPVMissing {
+	if got := FailureOf(&MissingToolError{Tool: "mpv.com"}); got != catalog.PlayerFailureMPVMissing {
 		t.Fatalf("mpv.com missing = %q", got)
 	}
-	if got := FailureOf(&MissingToolError{Tool: `C:\tools\mpv.exe`}); got != FailureMPVMissing {
+	if got := FailureOf(&MissingToolError{Tool: `C:\tools\mpv.exe`}); got != catalog.PlayerFailureMPVMissing {
 		t.Fatalf(`C:\tools\mpv.exe missing = %q`, got)
 	}
-	if got := FailureOf(&MissingToolError{Tool: "/usr/bin/streamlink"}); got != FailureStreamlinkMissing {
+	if got := FailureOf(&MissingToolError{Tool: "/usr/bin/streamlink"}); got != catalog.PlayerFailureStreamlinkMissing {
 		t.Fatalf("streamlink missing = %q", got)
 	}
 	execErr := &exec.Error{Name: "streamlink", Err: exec.ErrNotFound}
-	if got := FailureOf(errors.Join(errors.New("player: start"), execErr)); got != FailureStreamlinkMissing {
+	if got := FailureOf(errors.Join(errors.New("player: start"), execErr)); got != catalog.PlayerFailureStreamlinkMissing {
 		t.Fatalf("exec not found = %q", got)
 	}
-	if got := FailureOf(errors.New("player: something odd")); got != FailureUnknown {
+	if got := FailureOf(errors.New("player: something odd")); got != catalog.PlayerFailureUnknown {
 		t.Fatalf("unknown = %q", got)
 	}
-	if got := FailureOf(nil); got != FailureNone {
+	if got := FailureOf(nil); got != catalog.PlayerFailureNone {
 		t.Fatalf("nil = %q", got)
 	}
 }
 
 func waitError(t *testing.T, mgr *Manager, gen uint64, timeout time.Duration) Event {
 	t.Helper()
-	return waitForState(t, mgr.Events(), gen, StateError, timeout)
+	return waitForState(t, mgr.Events(), gen, catalog.PlayerStateError, timeout)
 }
 
 func TestOfflineLineFailsFastAndEndsProcess(t *testing.T) {
@@ -201,7 +203,7 @@ func TestOfflineLineFailsFastAndEndsProcess(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
 		t.Fatalf("offline took %v; must be reported within the first seconds", elapsed)
 	}
-	if ev.Failure != FailureOffline {
+	if ev.Failure != catalog.PlayerFailureOffline {
 		t.Fatalf("Failure = %q, want offline", ev.Failure)
 	}
 	if !strings.Contains(ev.LastLine, "No playable streams found") {
@@ -228,7 +230,7 @@ func TestOfflineWithExitZeroIsStillError(t *testing.T) {
 		t.Fatalf("Start: %v", err)
 	}
 	ev := waitError(t, mgr, gen, 3*time.Second)
-	if ev.Failure != FailureOffline {
+	if ev.Failure != catalog.PlayerFailureOffline {
 		t.Fatalf("Failure = %q, want offline", ev.Failure)
 	}
 	if !strings.Contains(ev.LastLine, "No playable streams") {
@@ -240,22 +242,22 @@ func TestProcessFailuresAreClassified(t *testing.T) {
 	cases := []struct {
 		mode       string
 		socketWait time.Duration
-		want       Failure
+		want       catalog.PlayerFailure
 	}{
-		{"network-error", 30 * time.Second, FailureNetwork},
-		{"timeout-error", 30 * time.Second, FailureTimeout},
-		{"mpv-missing", 30 * time.Second, FailureMPVMissing},
-		{"silent-hang", 300 * time.Millisecond, FailureTimeout},
+		{"network-error", 30 * time.Second, catalog.PlayerFailureNetwork},
+		{"timeout-error", 30 * time.Second, catalog.PlayerFailureTimeout},
+		{"mpv-missing", 30 * time.Second, catalog.PlayerFailureMPVMissing},
+		{"silent-hang", 300 * time.Millisecond, catalog.PlayerFailureTimeout},
 		// An error status before any stream reached the player, with nothing
 		// that blames the channel, the network or a known build defect, is an
 		// unrecognized exit (two-channel rule during a managed trial).
-		{"exit-error", 30 * time.Second, FailureUnrecognizedExit},
-		{"exit-silent", 30 * time.Second, FailureUnrecognizedExit},
-		{"plugin-error", 30 * time.Second, FailureStreamlinkBroken},
-		{"python-traceback", 30 * time.Second, FailureStreamlinkBroken},
+		{"exit-error", 30 * time.Second, catalog.PlayerFailureUnrecognizedExit},
+		{"exit-silent", 30 * time.Second, catalog.PlayerFailureUnrecognizedExit},
+		{"plugin-error", 30 * time.Second, catalog.PlayerFailureStreamlinkBroken},
+		{"python-traceback", 30 * time.Second, catalog.PlayerFailureStreamlinkBroken},
 		// The browser line comes before the 403 that streamlink raises next:
 		// the hint about the browser wins over the generic refusal.
-		{"kick-no-browser", 30 * time.Second, FailureBrowserMissing},
+		{"kick-no-browser", 30 * time.Second, catalog.PlayerFailureBrowserMissing},
 	}
 	for _, c := range cases {
 		t.Run(c.mode, func(t *testing.T) {
@@ -313,7 +315,7 @@ func TestFastExitKeepsLastErrorLine(t *testing.T) {
 				switch {
 				case !ok:
 					errs <- fmt.Sprintf("run %d: no error event", i)
-				case ev.Failure != FailureNetwork:
+				case ev.Failure != catalog.PlayerFailureNetwork:
 					errs <- fmt.Sprintf("run %d: Failure = %q, want network (line %q)", i, ev.Failure, ev.LastLine)
 				case !strings.Contains(ev.LastLine, "Unable to open URL"):
 					errs <- fmt.Sprintf("run %d: LastLine = %q, want the error line", i, ev.LastLine)
@@ -341,7 +343,7 @@ func nextError(ch <-chan Event, gen uint64, timeout time.Duration) (Event, bool)
 			if !ok {
 				return Event{}, false
 			}
-			if ev.Generation == gen && ev.State == StateError {
+			if ev.Generation == gen && ev.State == catalog.PlayerStateError {
 				return ev, true
 			}
 		case <-deadline:
@@ -373,9 +375,9 @@ func TestMissingToolIsReportedWithoutSpawning(t *testing.T) {
 			if err == nil {
 				t.Fatal("Start must fail when a required tool is missing")
 			}
-			want := FailureStreamlinkMissing
+			want := catalog.PlayerFailureStreamlinkMissing
 			if tool == "mpv" {
-				want = FailureMPVMissing
+				want = catalog.PlayerFailureMPVMissing
 			}
 			if got := FailureOf(err); got != want {
 				t.Fatalf("FailureOf(err) = %q, want %q", got, want)
@@ -404,7 +406,7 @@ func TestStreamlinkNotOnPathIsClassified(t *testing.T) {
 		t.Fatal("Start must fail")
 	}
 	ev := waitError(t, mgr, gen, time.Second)
-	if ev.Failure != FailureStreamlinkMissing {
+	if ev.Failure != catalog.PlayerFailureStreamlinkMissing {
 		t.Fatalf("Failure = %q, want streamlink_missing (err %v)", ev.Failure, err)
 	}
 }
@@ -412,7 +414,7 @@ func TestStreamlinkNotOnPathIsClassified(t *testing.T) {
 // Um caminho de player com a frase do navegador é falha do player, não da Kick.
 func TestBrowserPhraseInsidePlayerPathIsNotBrowserMissing(t *testing.T) {
 	line := "error: Failed to start player: /home/u/invalid web browser executable: mpv (Permission denied)"
-	if got := classifyLine(line, false); got == FailureBrowserMissing {
+	if got := classifyLine(line, false); got == catalog.PlayerFailureBrowserMissing {
 		t.Fatalf("classifyLine(%q) = %v, want a player failure", line, got)
 	}
 }
@@ -429,14 +431,14 @@ func TestYouTubeTargetNeverEntersBreak(t *testing.T) {
 			},
 			Emit: func(ev Event) { emitted = append(emitted, ev) },
 		},
-		state: StatePlaying,
+		state: catalog.PlayerStatePlaying,
 	}
 	s.handleLine("[stream.hls][info] Filtering out segments and pausing stream output")
-	if s.state != StatePlaying || s.adHold {
+	if s.state != catalog.PlayerStatePlaying || s.adHold {
 		t.Fatalf("NoAdSignal target entered state=%s adHold=%v, must never enter break", s.state, s.adHold)
 	}
 	for _, ev := range emitted {
-		if ev.State == StateBreak {
+		if ev.State == catalog.PlayerStateBreak {
 			t.Fatalf("emitted StateBreak for NoAdSignal target: %+v", ev)
 		}
 	}
@@ -452,7 +454,7 @@ func TestYouTubeTargetNeverEntersBreak(t *testing.T) {
 			},
 			Emit: func(Event) {},
 		},
-		state: StatePlaying,
+		state: catalog.PlayerStatePlaying,
 	}
 	s2.handleLine("[stream.hls][info] Filtering out segments and pausing stream output")
 	if !s2.adHold {
@@ -467,12 +469,12 @@ func TestSessionLoginRequiredNotOverwrittenByOffline(t *testing.T) {
 			Target:     Target{URL: "https://www.youtube.com/watch?v=agegate1234", Label: "youtube:agegate1234"},
 			Emit:       func(Event) {},
 		},
-		state:   StateStarting,
+		state:   catalog.PlayerStateStarting,
 		failing: true, // keep test focused on line precedence without spawning failFast goroutine
 	}
 	s.handleLine("[plugins.youtube][error] Could not get video info - LOGIN_REQUIRED: Sign in to confirm your age")
 	s.handleLine("error: No playable streams found on this URL: https://www.youtube.com/watch?v=agegate1234")
-	if s.failClass != FailureLoginRequired {
-		t.Fatalf("failClass = %q, want %q", s.failClass, FailureLoginRequired)
+	if s.failClass != catalog.PlayerFailureLoginRequired {
+		t.Fatalf("failClass = %q, want %q", s.failClass, catalog.PlayerFailureLoginRequired)
 	}
 }

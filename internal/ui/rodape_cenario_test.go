@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
@@ -56,7 +58,7 @@ func TestCenarioFavoritoSobreErro(t *testing.T) {
 	eachSize(t, "favorito-sobre-erro", func(t *testing.T, w, h int) Model {
 		m, _ := newScenarioClassic(t, w, h, WithStore(&feedbackStore{}))
 		m = play(t, m, "ctrl+f gaules enter")
-		m.player.state, m.player.failure = PlayerStateError, PlayerFailureNetwork
+		m.player.state, m.player.failure = catalog.PlayerStateError, catalog.PlayerFailureNetwork
 		m = play(t, m, "f")
 		if !strings.Contains(ansi.Strip(m.StatusBar()), "★ Gaules nos favoritos") {
 			t.Fatalf("aviso escondido: %s", ansi.Strip(m.StatusBar()))
@@ -88,7 +90,7 @@ func TestRodapeLarguraEMapaEfetivo(t *testing.T) {
 func TestBarraNaoRepeteCanalAntigo(t *testing.T) {
 	m, _ := newScenarioClassic(t, 80, 24)
 	m = play(t, m, "ctrl+f gaules enter enter")
-	m.player.state = PlayerStateNone
+	m.player.state = catalog.PlayerStateNone
 	if strings.Contains(ansi.Strip(m.StatusBar()), "Canal selecionado") {
 		t.Fatal(m.StatusBar())
 	}

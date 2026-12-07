@@ -1,9 +1,10 @@
 package ui
 
 import (
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -43,7 +44,7 @@ func TestExternalTextNeverReachesTerminalRaw(t *testing.T) {
 		}},
 		{"player", func(m *Model) {
 			m.player.login = login
-			m.player.state = PlayerStatePlaying
+			m.player.state = catalog.PlayerStatePlaying
 		}},
 		{"language menu", func(m *Model) {
 			m.list.prefs.menuOpen = true
@@ -54,7 +55,7 @@ func TestExternalTextNeverReachesTerminalRaw(t *testing.T) {
 		}},
 		{"empty chat", func(m *Model) {
 			m.chat.panel.channel = login
-			m.chat.panel.state = ChatStateConnected
+			m.chat.panel.state = catalog.ChatStateConnected
 		}},
 	}
 	for _, tc := range cases {

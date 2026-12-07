@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
@@ -334,8 +336,8 @@ func TestRetryKeepsNonTwitchTarget(t *testing.T) {
 	m = drainCmd(t, m, cmd)
 
 	// Fail playback on generation 1
-	m = failWith(t, m, m.PlayerGeneration(), PlayerFailureNetwork, "connection refused")
-	if m.PlayerState() != PlayerStateError {
+	m = failWith(t, m, m.PlayerGeneration(), catalog.PlayerFailureNetwork, "connection refused")
+	if m.PlayerState() != catalog.PlayerStateError {
 		t.Fatalf("player state = %q, want erro", m.PlayerState())
 	}
 

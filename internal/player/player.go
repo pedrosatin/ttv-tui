@@ -14,20 +14,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/pedrosatin/ttv-tui/internal/config"
 	"github.com/pedrosatin/ttv-tui/internal/pathlookup"
-)
-
-// State is a playback lifecycle state. Values match the product vocabulary.
-type State string
-
-const (
-	StateStarting State = "iniciando"
-	StatePlaying  State = "tocando"
-	StatePaused   State = "pausado"
-	StateBreak    State = "intervalo"
-	StateError    State = "erro"
-	StateEnded    State = "encerrado"
 )
 
 // baselineVolume is where a channel starts: mpv can open above the 0..100 range the
@@ -52,7 +42,7 @@ const (
 // consumers can discard stale updates after a fast A→B→C channel switch.
 type Event struct {
 	Generation   uint64
-	State        State
+	State        catalog.PlayerState
 	Target       Target
 	Login        string
 	LastLine     string
@@ -64,7 +54,7 @@ type Event struct {
 	Muted bool
 	// Failure classifies a StateError event; LastLine keeps the original line
 	// as technical detail.
-	Failure Failure
+	Failure catalog.PlayerFailure
 	// InputConfFailed is true on every event of a session whose mpv input.conf
 	// could not be written: the mpv window ignores keys, the TUI still controls it.
 	InputConfFailed bool
@@ -394,7 +384,7 @@ func (m *Manager) stopTracked(sess *Session) error {
 func (m *Manager) stopSession(sess *Session) error {
 	sess.Stop()
 	sess.mu.Lock()
-	survived := sess.state == StateError && sess.lastLine == sess.survivorLine()
+	survived := sess.state == catalog.PlayerStateError && sess.lastLine == sess.survivorLine()
 	sess.mu.Unlock()
 	if !survived {
 		return nil
@@ -542,7 +532,7 @@ func (m *Manager) start(target Target, order uint64) (uint64, error) {
 	if err != nil {
 		m.emit(Event{
 			Generation: gen,
-			State:      StateError,
+			State:      catalog.PlayerStateError,
 			Target:     target,
 			Login:      target.Identity(),
 			LastLine:   err.Error(),
@@ -570,7 +560,7 @@ func (m *Manager) start(target Target, order uint64) (uint64, error) {
 	if err != nil {
 		m.emit(Event{
 			Generation: gen,
-			State:      StateError,
+			State:      catalog.PlayerStateError,
 			Target:     target,
 			Login:      target.Identity(),
 			LastLine:   err.Error(),

@@ -22,7 +22,7 @@ func TestInvisiveisDeFormatacaoSaem(t *testing.T) {
 			if got := sanitizeScreenText(texto); got != "antes" {
 				t.Errorf("tela = %q, want %q", got, "antes")
 			}
-			msg := ChatMessage{Kind: chat.MessageChat, User: "antes", DisplayName: texto, Body: texto}
+			msg := catalog.ChatMessage{Kind: chat.MessageChat, User: "antes", DisplayName: texto, Body: texto}
 			if got := formatChatCopyText(msg); got != "antes: antes" {
 				t.Errorf("cópia = %q, want %q", got, "antes: antes")
 			}
@@ -64,7 +64,7 @@ func TestNomeSoDePreenchimentoNaoFicaVazio(t *testing.T) {
 
 	m, _, _ := setupTwoPanelModel(t)
 	m = resize(m, 80, 24)
-	msg := ChatMessage{Kind: chat.MessageChat, User: "fantasma", DisplayName: vazio, Body: "oi"}
+	msg := catalog.ChatMessage{Kind: chat.MessageChat, User: "fantasma", DisplayName: vazio, Body: "oi"}
 	lead, content := m.formatChatMessageParts(msg, false)
 	if got := ansi.Strip(lead + content); !strings.Contains(got, "fantasma: oi") {
 		t.Errorf("chat = %q, want o login no lugar do nome", got)
@@ -272,7 +272,7 @@ func TestColisaoDeCategoriaSemNomeUsaORotulo(t *testing.T) {
 // O aviso de sub e o de presente para a comunidade mostram o login de quem tem
 // o nome só de U+3164, e a mensagem comum não deixa o autor em branco.
 func TestAvisoDeSubComNomeSoDePreenchimento(t *testing.T) {
-	m := deliver(t, joinChatFixture(t, i18n.LangPTBR), ChatMessage{
+	m := deliver(t, joinChatFixture(t, i18n.LangPTBR), catalog.ChatMessage{
 		Generation: 1, Kind: chat.MessageSystem, UserNotice: true, ID: "n-sub",
 		User: "fantasma", DisplayName: "\u3164", MsgID: "sub",
 	})
@@ -280,7 +280,7 @@ func TestAvisoDeSubComNomeSoDePreenchimento(t *testing.T) {
 		t.Errorf("aviso de sub = %q, want o login", row)
 	}
 
-	m = deliver(t, joinChatFixture(t, i18n.LangPTBR), ChatMessage{
+	m = deliver(t, joinChatFixture(t, i18n.LangPTBR), catalog.ChatMessage{
 		Generation: 1, Kind: chat.MessageSystem, UserNotice: true, ID: "n-gift",
 		User: "fantasma", DisplayName: "\u3164", MsgID: "submysterygift", CommunityGiftID: "g1", GiftCount: 5,
 	})
@@ -289,7 +289,7 @@ func TestAvisoDeSubComNomeSoDePreenchimento(t *testing.T) {
 	}
 
 	cm := joinChatFixture(t, i18n.LangPTBR)
-	_, content := cm.formatChatMessageParts(ChatMessage{Kind: chat.MessageChat, User: "\u3164", DisplayName: "\u3164", Body: "oi"}, false)
+	_, content := cm.formatChatMessageParts(catalog.ChatMessage{Kind: chat.MessageChat, User: "\u3164", DisplayName: "\u3164", Body: "oi"}, false)
 	if got := ansi.Strip(content); strings.Contains(got, " : oi") {
 		t.Errorf("chat sem nome nem login visível = %q, want sem autor em branco", got)
 	}

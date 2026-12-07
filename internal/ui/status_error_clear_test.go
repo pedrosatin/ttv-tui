@@ -14,7 +14,7 @@ import (
 func TestPlayerOfflineErrorClearsOnNavigation(t *testing.T) {
 	offline := "Erro: Canal offline · r repetir · ? detalhes"
 	m, _ := newFailureModel(t, i18n.LangPTBR, 120, "xqc")
-	m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+	m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 	if bar := ansi.Strip(m.StatusBar()); !strings.Contains(bar, offline) {
 		t.Fatalf("precondition: status must show offline:\n%s", bar)
 	}
@@ -24,7 +24,7 @@ func TestPlayerOfflineErrorClearsOnNavigation(t *testing.T) {
 	if strings.Contains(bar, offline) {
 		t.Fatalf("after Ctrl+R status still shows offline:\n%s", bar)
 	}
-	if m.PlayerState() == PlayerStateError || m.PlayerFailure() != PlayerFailureNone {
+	if m.PlayerState() == catalog.PlayerStateError || m.PlayerFailure() != catalog.PlayerFailureNone {
 		t.Fatalf("player error still active: state=%q failure=%q", m.PlayerState(), m.PlayerFailure())
 	}
 	if m.Err() != nil {
@@ -37,7 +37,7 @@ func TestPlayerOfflineErrorClearsOnFilterAndSearch(t *testing.T) {
 
 	t.Run("filter", func(t *testing.T) {
 		m, _ := newFailureModel(t, i18n.LangPTBR, 120, "xqc")
-		m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+		m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 		m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
 		if !m.Filtering() {
 			t.Fatal("expected filtering mode")
@@ -50,7 +50,7 @@ func TestPlayerOfflineErrorClearsOnFilterAndSearch(t *testing.T) {
 
 	t.Run("search_prompt", func(t *testing.T) {
 		m, _ := newFailureModel(t, i18n.LangPTBR, 120, "xqc")
-		m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+		m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 		m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyCtrlF})
 		if !m.Searching() {
 			t.Fatal("expected searching prompt")
@@ -71,10 +71,10 @@ func TestPlayerOfflineErrorRemainsOnSameScreen(t *testing.T) {
 		{ID: "2", Login: "gaules", DisplayName: "Gaules"},
 	}
 	m.list.highlightedID = "1"
-	m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+	m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 
 	m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyDown})
-	if m.PlayerState() != PlayerStateError || m.PlayerFailure() != PlayerFailureOffline {
+	if m.PlayerState() != catalog.PlayerStateError || m.PlayerFailure() != catalog.PlayerFailureOffline {
 		t.Fatalf("Down must keep player error: state=%q failure=%q", m.PlayerState(), m.PlayerFailure())
 	}
 	bar := ansi.Strip(m.StatusBar())
@@ -85,7 +85,7 @@ func TestPlayerOfflineErrorRemainsOnSameScreen(t *testing.T) {
 
 func TestPlayerOfflineDetailSurvivesInHelpAfterNavigation(t *testing.T) {
 	m, _ := newFailureModel(t, i18n.LangPTBR, 200, "xqc")
-	m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+	m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 	m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyCtrlR})
 	if strings.Contains(ansi.Strip(m.StatusBar()), "Canal offline") {
 		t.Fatalf("status still shows offline after navigation:\n%s", ansi.Strip(m.StatusBar()))
@@ -131,15 +131,15 @@ func TestClearStaleStatusErrorsKeepsTransientNotice(t *testing.T) {
 	m := newClassicModel(cat)
 	m.notices.status = m.t("favorites.added")
 	m.list.err = &catalog.Error{Kind: catalog.Rede, Op: "categories", Err: errors.New("x")}
-	m.player.state = PlayerStateError
-	m.player.failure = PlayerFailureOffline
+	m.player.state = catalog.PlayerStateError
+	m.player.failure = catalog.PlayerFailureOffline
 	m.player.lastLine = offlineLine
 
 	m.clearStaleStatusErrors()
 	if m.Err() != nil {
 		t.Fatalf("err = %v, want nil", m.Err())
 	}
-	if m.PlayerState() != PlayerStateNone || m.PlayerFailure() != PlayerFailureNone {
+	if m.PlayerState() != catalog.PlayerStateNone || m.PlayerFailure() != catalog.PlayerFailureNone {
 		t.Fatalf("player error not dismissed: state=%q failure=%q", m.PlayerState(), m.PlayerFailure())
 	}
 	if m.StatusNotice() != m.t("favorites.added") {
@@ -153,7 +153,7 @@ func TestClearStaleStatusErrorsKeepsTransientNotice(t *testing.T) {
 func TestSuccessfulChannelSwitchClearsOfflineStatus(t *testing.T) {
 	offline := "Erro: Canal offline · r repetir · ? detalhes"
 	m, _ := newFailureModel(t, i18n.LangPTBR, 120, "xqc")
-	m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+	m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 	m.list.err = &catalog.Error{Kind: catalog.Rede, Op: "channels", Err: errors.New("stale")}
 
 	updated, cmd := m.Update(ChannelSelectedMsg{Channel: catalog.Channel{Login: "gaules", DisplayName: "Gaules"}})
@@ -162,7 +162,7 @@ func TestSuccessfulChannelSwitchClearsOfflineStatus(t *testing.T) {
 	if m.Err() != nil {
 		t.Fatalf("channel switch must clear list err, got %v", m.Err())
 	}
-	if m.PlayerState() != PlayerStateStarting {
+	if m.PlayerState() != catalog.PlayerStateStarting {
 		t.Fatalf("state=%q, want starting", m.PlayerState())
 	}
 	bar := ansi.Strip(m.StatusBar())

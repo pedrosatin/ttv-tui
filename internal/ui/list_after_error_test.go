@@ -2,9 +2,10 @@ package ui
 
 import (
 	"errors"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"

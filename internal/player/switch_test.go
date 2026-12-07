@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // spawnLog wraps a CommandFunc. At each spawn it notes every group spawned
@@ -150,7 +152,7 @@ func TestStartWaitsForTeardownByAnotherStart(t *testing.T) {
 		t.Fatalf("Start A: %v", err)
 	}
 	// Playing means the helper already ignores SIGTERM.
-	_ = waitForState(t, mgr.Events(), genA, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), genA, catalog.PlayerStatePlaying, 5*time.Second)
 
 	done := make(chan struct{}, 2)
 	for _, login := range []string{"channel-b", "channel-c"} {

@@ -54,7 +54,7 @@ func TestCenarioYouTubeColaURL(t *testing.T) {
 
 		m = feed(t, m, PlayerStatusMsg{
 			Generation: 1,
-			State:      PlayerStatePlaying,
+			State:      catalog.PlayerStatePlaying,
 			Login:      "youtube:jfKfPfyJRdk",
 			Volume:     100,
 		})
@@ -184,7 +184,7 @@ func TestCenarioYouTubeBuscaArrobaAbre(t *testing.T) {
 
 		m = feed(t, m, PlayerStatusMsg{
 			Generation: 1,
-			State:      PlayerStatePlaying,
+			State:      catalog.PlayerStatePlaying,
 			Login:      "youtube:@LofiGirl",
 			Volume:     100,
 		})

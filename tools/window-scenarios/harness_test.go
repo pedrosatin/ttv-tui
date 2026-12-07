@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/pedrosatin/ttv-tui/internal/fixture"
 	"github.com/pedrosatin/ttv-tui/internal/ui"
 )
@@ -486,7 +488,7 @@ func (w *window) openFirstChannel() windowState {
 	opened := time.Now()
 	w.press("Return")
 	w.waitState("o player tocando FixtureUm", 15*time.Second, func(s ui.StateReport) bool {
-		return s.Player == string(ui.PlayerStatePlaying) && s.ChatChannel == "fixture_um"
+		return s.Player == string(catalog.PlayerStatePlaying) && s.ChatChannel == "fixture_um"
 	})
 	w.phase("abertura", opened)
 	return w.waitFirstFrame()

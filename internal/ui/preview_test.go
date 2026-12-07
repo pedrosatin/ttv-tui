@@ -205,7 +205,7 @@ func TestSpaceOpensPreviewInHostedWindowWithMain(t *testing.T) {
 	host := &recordingHost{}
 	m.hosted.host = host
 	m.hosted.chatOverlay = true
-	m = feed(t, m, PlayerStatusMsg{State: PlayerStatePlaying, Login: "gaules"})
+	m = feed(t, m, PlayerStatusMsg{State: catalog.PlayerStatePlaying, Login: "gaules"})
 	m = m.syncHostPanel()
 	m = play(t, m, "space")
 	if len(w.playback.previewStarted) != 1 {
@@ -260,7 +260,7 @@ func TestPreviewUnknownFailureShowsLastLineDetail(t *testing.T) {
 	m = play(t, m, "space")
 	m = feed(t, m, PreviewStatusMsg{
 		Generation: 1, State: PreviewStateFailed, Login: "gaules",
-		Failure: PlayerFailureUnknown, LastLine: "streamlink exited with code 1",
+		Failure: catalog.PlayerFailureUnknown, LastLine: "streamlink exited with code 1",
 	})
 	parts := m.statusParts()
 	if !strings.Contains(parts.primary, m.t("preview.fail.unknown")) {
@@ -276,8 +276,8 @@ func TestPreviewStatusFits80ColumnsENAndPTBR(t *testing.T) {
 		{Generation: 1, State: PreviewStateStarting, Login: "gaules"},
 		{Generation: 1, State: PreviewStatePlaying, Login: "gaules"},
 		{Generation: 1, State: PreviewStateBreak, Login: "gaules", BreakElapsed: 12 * time.Second},
-		{Generation: 1, State: PreviewStateOffline, Login: "gaules", Failure: PlayerFailureOffline},
-		{Generation: 1, State: PreviewStateFailed, Login: "gaules", Failure: PlayerFailureUnknown, LastLine: "boom"},
+		{Generation: 1, State: PreviewStateOffline, Login: "gaules", Failure: catalog.PlayerFailureOffline},
+		{Generation: 1, State: PreviewStateFailed, Login: "gaules", Failure: catalog.PlayerFailureUnknown, LastLine: "boom"},
 	}
 	for _, lang := range []string{i18n.LangEN, i18n.LangPTBR} {
 		t.Run(lang, func(t *testing.T) {
@@ -323,7 +323,7 @@ func TestCtrlXClosesPreviewWhenNoMain(t *testing.T) {
 }
 
 func TestSpaceWithMainVideoOpensPreviewAndMutes(t *testing.T) {
-	for _, state := range []PlayerState{PlayerStatePlaying, PlayerStatePaused, PlayerStateBreak, PlayerStateStarting} {
+	for _, state := range []catalog.PlayerState{catalog.PlayerStatePlaying, catalog.PlayerStatePaused, catalog.PlayerStateBreak, catalog.PlayerStateStarting} {
 		t.Run(string(state), func(t *testing.T) {
 			m, w := openChannelList(t, 80, 24)
 			m = feed(t, m, PlayerStatusMsg{Generation: 1, State: state, Login: "gaules", Volume: 80})
@@ -354,7 +354,7 @@ func TestSpaceWithMainVideoOpensPreviewAndMutes(t *testing.T) {
 
 func TestSpaceOnChatStillPausesWithMainVideo(t *testing.T) {
 	m, w := openChannelList(t, 80, 24)
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = chatLines(t, m, [2]string{"Fulano", "oi"})
 	m = play(t, m, "tab")
 	if m.Focus() != FocusChat {
@@ -371,7 +371,7 @@ func TestSpaceOnChatStillPausesWithMainVideo(t *testing.T) {
 
 func TestSpaceOnNonChannelWarnsWithoutPausing(t *testing.T) {
 	m, w := openChannelList(t, 80, 24)
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = play(t, m, "esc") // back to categories
 	if m.Mode() != ModeCategories {
 		t.Fatalf("mode=%q want categories", m.Mode())
@@ -390,7 +390,7 @@ func TestSpaceOnNonChannelWarnsWithoutPausing(t *testing.T) {
 
 func TestEnterOnPreviewOfMainChannelOnlyCloses(t *testing.T) {
 	m, w := openChannelList(t, 80, 24)
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = play(t, m, "space")
 	m = feed(t, m, PreviewStatusMsg{Generation: 1, State: PreviewStatePlaying, Login: "gaules"})
 	beforeStarts := len(w.playback.started)
@@ -411,7 +411,7 @@ func TestEnterOnPreviewOfMainChannelOnlyCloses(t *testing.T) {
 
 func TestEnterOnPreviewOfOtherChannelSwitchesMain(t *testing.T) {
 	m, w := openChannelList(t, 80, 24)
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = play(t, m, "j") // alanzoka
 	m = play(t, m, "space")
 	m = feed(t, m, PreviewStatusMsg{Generation: 1, State: PreviewStatePlaying, Login: "alanzoka"})
@@ -429,7 +429,7 @@ func TestEnterOnPreviewOfOtherChannelSwitchesMain(t *testing.T) {
 
 func TestCtrlXWithMainAndPreviewStopsBoth(t *testing.T) {
 	m, w := openChannelList(t, 80, 24)
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = play(t, m, "j space")
 	m = feed(t, m, PreviewStatusMsg{Generation: 1, State: PreviewStatePlaying, Login: "alanzoka"})
 	w.playback.cmdOrder = nil
@@ -453,7 +453,7 @@ func TestCtrlXWithMainAndPreviewStopsBoth(t *testing.T) {
 
 func TestEnterOnOtherChannelRestoresMuteBeforeStart(t *testing.T) {
 	m, w := openChannelList(t, 80, 24)
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = play(t, m, "j space")
 	m = feed(t, m, PreviewStatusMsg{Generation: 1, State: PreviewStatePlaying, Login: "alanzoka"})
 	w.playback.cmdOrder = nil
@@ -485,7 +485,7 @@ func orderHasBefore(order []string, a, b string) bool {
 
 func TestPreviewPreservesAlreadyMutedMain(t *testing.T) {
 	m, w := openChannelList(t, 80, 24)
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 80, Muted: true})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 80, Muted: true})
 	m = play(t, m, "space")
 	if !w.playback.mainMutedForPrev {
 		t.Fatal("MuteMainForPreview was not called")
@@ -497,14 +497,14 @@ func TestPreviewPreservesAlreadyMutedMain(t *testing.T) {
 	}
 	// The fake bridge only records the call; the app bridge restores the saved
 	// value (true). UI mute flag is unchanged by the restore cmd itself.
-	if m.PlayerState() != PlayerStatePlaying {
+	if m.PlayerState() != catalog.PlayerStatePlaying {
 		t.Fatalf("main state=%q", m.PlayerState())
 	}
 }
 
 func TestSpaceInSearchKeepsPrecedence(t *testing.T) {
 	m, w := openChannelList(t, 80, 24)
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = play(t, m, "ctrl+f")
 	if !m.list.search.active {
 		t.Fatal("search not active")
@@ -523,9 +523,9 @@ func TestSpaceInSearchKeepsPrecedence(t *testing.T) {
 
 func TestPreviewFailureLeavesMainIntact(t *testing.T) {
 	m, w := openChannelList(t, 80, 24)
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 70, Muted: false})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 70, Muted: false})
 	w.playback.previewStartMsg = PreviewStatusMsg{
-		Generation: 1, State: PreviewStateFailed, Failure: PlayerFailureNetwork, LastLine: "no route",
+		Generation: 1, State: PreviewStateFailed, Failure: catalog.PlayerFailureNetwork, LastLine: "no route",
 	}
 	m = play(t, m, "j space")
 	if !w.playback.mainMutedForPrev {
@@ -534,7 +534,7 @@ func TestPreviewFailureLeavesMainIntact(t *testing.T) {
 	if w.playback.stopped != 0 {
 		t.Fatalf("failing preview stopped main: %d", w.playback.stopped)
 	}
-	if m.PlayerState() != PlayerStatePlaying || m.PlayerLogin() != "gaules" {
+	if m.PlayerState() != catalog.PlayerStatePlaying || m.PlayerLogin() != "gaules" {
 		t.Fatalf("main changed: state=%q login=%q", m.PlayerState(), m.PlayerLogin())
 	}
 	if m.PreviewState() != PreviewStateFailed {
@@ -572,7 +572,7 @@ func TestCenarioPreviaSemVideo(t *testing.T) {
 func TestCenarioPreviaComVideo(t *testing.T) {
 	eachSize(t, "previa-com-video", func(t *testing.T, width, height int) Model {
 		m, w := openChannelList(t, width, height)
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 80})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 80})
 		m.player.windowNotice = false
 		m = play(t, m, "j space")
 		if len(w.playback.previewStarted) != 1 || w.playback.previewStarted[0] != "alanzoka" {
@@ -582,7 +582,7 @@ func TestCenarioPreviaComVideo(t *testing.T) {
 			t.Fatal("principal não foi silenciado")
 		}
 		// Evento de mudo que o pump mandaria depois do SetMute da prévia.
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 80, Muted: true})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 80, Muted: true})
 		m = feed(t, m, PreviewStatusMsg{Generation: 1, State: PreviewStatePlaying, Login: "alanzoka"})
 		if m.PreviewState() != PreviewStatePlaying {
 			t.Fatalf("prévia: %q", m.PreviewState())

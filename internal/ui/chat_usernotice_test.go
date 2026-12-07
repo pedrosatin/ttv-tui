@@ -5,14 +5,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/chat"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
-func userNotice(msgID, name, systemMsg, body string) ChatMessage {
-	return ChatMessage{
+func userNotice(msgID, name, systemMsg, body string) catalog.ChatMessage {
+	return catalog.ChatMessage{
 		Generation:  1,
 		Kind:        chat.MessageSystem,
 		UserNotice:  true,
@@ -25,7 +27,7 @@ func userNotice(msgID, name, systemMsg, body string) ChatMessage {
 	}
 }
 
-func deliver(t *testing.T, m Model, items ...ChatMessage) Model {
+func deliver(t *testing.T, m Model, items ...catalog.ChatMessage) Model {
 	t.Helper()
 	updated, _ := m.Update(ChatEventMsg{Generation: 1, Channel: "gaules", Messages: items})
 	return updated.(Model)
@@ -217,13 +219,13 @@ func TestUserNotice_NormalMessageStaysChat(t *testing.T) {
 	m := joinChatFixture(t, i18n.LangEN)
 	cases := []struct {
 		name string
-		msg  ChatMessage
+		msg  catalog.ChatMessage
 		want string
 	}{
-		{"plain", ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", Body: "oi"}, "  Alice: oi"},
-		{"typed marker", ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", Body: "[raid] 1234 raiders"}, "  Alice: [raid] 1234 raiders"},
-		{"msg-id on PRIVMSG", ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", MsgID: "raid", Body: "oi"}, "  Alice: oi"},
-		{"badge survives", ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", Badges: []string{"moderator/1"}, Body: "oi"}, "  [MOD] Alice: oi"},
+		{"plain", catalog.ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", Body: "oi"}, "  Alice: oi"},
+		{"typed marker", catalog.ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", Body: "[raid] 1234 raiders"}, "  Alice: [raid] 1234 raiders"},
+		{"msg-id on PRIVMSG", catalog.ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", MsgID: "raid", Body: "oi"}, "  Alice: oi"},
+		{"badge survives", catalog.ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", Badges: []string{"moderator/1"}, Body: "oi"}, "  [MOD] Alice: oi"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -243,7 +245,7 @@ func TestUserNotice_NormalMessageStaysChat(t *testing.T) {
 // A system line that did not come from USERNOTICE keeps its body: only marked
 // messages go through the renderer.
 func TestUserNotice_UnmarkedSystemLineIsNotRewritten(t *testing.T) {
-	m := deliver(t, joinChatFixture(t, i18n.LangEN), ChatMessage{Generation: 1, Kind: chat.MessageSystem, Body: "gaules timed out for 10s"})
+	m := deliver(t, joinChatFixture(t, i18n.LangEN), catalog.ChatMessage{Generation: 1, Kind: chat.MessageSystem, Body: "gaules timed out for 10s"})
 	if got := m.ChatMessages()[0].Body; got != "gaules timed out for 10s" {
 		t.Fatalf("Body = %q", got)
 	}

@@ -3,6 +3,8 @@ package ui
 import (
 	"fmt"
 	"strings"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // statusLead is the message that opens the bar and what came with it.
@@ -87,11 +89,11 @@ func (m Model) statusLead() statusLead {
 // blockingStatusLead covers errors and the states waiting for typed input.
 func (m Model) blockingStatusLead() (statusLead, bool) {
 	switch {
-	case m.player.state == PlayerStateError:
+	case m.player.state == catalog.PlayerStateError:
 		lead := statusLead{primary: m.playerFailureText(), tone: toneError, detail: m.playerErrorDetail()}
-		if m.player.failure == PlayerFailureStreamlinkMissing || m.player.downloadFailed {
+		if m.player.failure == catalog.PlayerFailureStreamlinkMissing || m.player.downloadFailed {
 			lead.hint = m.manualInstallHint()
-		} else if m.player.failure == PlayerFailureMPVMissing {
+		} else if m.player.failure == catalog.PlayerFailureMPVMissing {
 			lead.hint = m.manualInstallMPVHint()
 		}
 		return lead, true
@@ -165,12 +167,12 @@ func (m Model) activityStatusLead() (statusLead, bool) {
 		lead.primary = m.t("player.window_notice")
 		lead.tone = playerTone(m.player.state)
 		lead.context = append(lead.context, m.playerStatusBase())
-	case m.player.state != PlayerStateNone && m.player.state != PlayerStateEnded:
+	case m.player.state != catalog.PlayerStateNone && m.player.state != catalog.PlayerStateEnded:
 		lead.primary = m.playerStatusBase()
 		lead.tone = playerTone(m.player.state)
 	case m.list.loading:
 		lead.primary = m.statusLoadingText()
-	case m.player.state == PlayerStateEnded:
+	case m.player.state == catalog.PlayerStateEnded:
 		lead.primary = m.playerStatusText()
 		lead.tone = toneEnded
 	default:
@@ -260,7 +262,7 @@ func appendStatusContext(extra []string, chatStatus string, channelInPrimary boo
 // ("[plugins.twitch][info] ...") says nothing to the viewer.
 func (m Model) appendPlayerInfo(extra []string) []string {
 	rawLog := m.hosted.host != nil && strings.HasPrefix(m.player.infoLine, "[")
-	if m.player.state != PlayerStateError && m.player.infoLine != "" && !rawLog {
+	if m.player.state != catalog.PlayerStateError && m.player.infoLine != "" && !rawLog {
 		extra = append(extra, fmt.Sprintf(m.t("player.info"), m.player.infoLine))
 	}
 	return extra

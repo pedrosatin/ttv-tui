@@ -3,6 +3,8 @@ package ui
 import (
 	"slices"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -38,8 +40,9 @@ func (m Model) menuOpen() bool {
 // qualityPlaying reports whether the player shows a video whose quality can change.
 func (m Model) qualityPlaying() bool {
 	switch m.player.state {
-	case PlayerStatePlaying, PlayerStatePaused, PlayerStateBreak:
+	case catalog.PlayerStatePlaying, catalog.PlayerStatePaused, catalog.PlayerStateBreak:
 		return m.playback != nil
+	case catalog.PlayerStateNone, catalog.PlayerStateStarting, catalog.PlayerStateError, catalog.PlayerStateEnded:
 	}
 	return false
 }
@@ -47,7 +50,7 @@ func (m Model) qualityPlaying() bool {
 // keyQuality opens the quality menu, or says in the bar why it cannot.
 func (m Model) keyQuality() (tea.Model, tea.Cmd) {
 	switch {
-	case m.player.state == PlayerStateStarting && m.playback != nil:
+	case m.player.state == catalog.PlayerStateStarting && m.playback != nil:
 		m.warnStatus(m.t("quality.not_ready"))
 		return m, nil
 	case !m.qualityPlaying():

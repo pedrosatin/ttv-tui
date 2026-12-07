@@ -3,9 +3,10 @@ package ui
 import (
 	"errors"
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -27,7 +28,7 @@ func newFailureModel(t *testing.T, lang string, width int, login string) (Model,
 	updated, cmd := m.Update(ChannelSelectedMsg{Channel: catalog.Channel{Login: login, DisplayName: login}})
 	m = updated.(Model)
 	m = drainCmd(t, m, cmd)
-	if m.PlayerGeneration() != 1 || m.PlayerState() != PlayerStateStarting {
+	if m.PlayerGeneration() != 1 || m.PlayerState() != catalog.PlayerStateStarting {
 		t.Fatalf("after select: gen=%d state=%q", m.PlayerGeneration(), m.PlayerState())
 	}
 	return m, pb
@@ -52,11 +53,11 @@ func drainCmd(t *testing.T, m Model, cmd tea.Cmd) Model {
 	return m
 }
 
-func failWith(t *testing.T, m Model, gen uint64, f PlayerFailure, line string) Model {
+func failWith(t *testing.T, m Model, gen uint64, f catalog.PlayerFailure, line string) Model {
 	t.Helper()
 	updated, _ := m.Update(PlayerStatusMsg{
 		Generation: gen,
-		State:      PlayerStateError,
+		State:      catalog.PlayerStateError,
 		Login:      m.PlayerLogin(),
 		LastLine:   line,
 		Failure:    f,
@@ -68,18 +69,18 @@ const offlineLine = "error: No playable streams found on this URL: https://www.t
 
 func TestPlayerFailureMessagesPerClass(t *testing.T) {
 	cases := []struct {
-		failure PlayerFailure
+		failure catalog.PlayerFailure
 		line    string
 		pt      string
 		en      string
 	}{
-		{PlayerFailureOffline, offlineLine, "Erro: Canal offline · r repetir · ? detalhes", "Player error: channel offline · r retry · ? details"},
-		{PlayerFailureNetwork, "error: Unable to open URL: https://gql.twitch.tv/gql (Connection refused)", "Erro de rede: r para tentar de novo · ? detalhes", "Network error: press r to retry · ? details"},
-		{PlayerFailureTimeout, "error: Connection to gql.twitch.tv timed out", "Erro: tempo esgotado · r repetir · ? detalhes", "Player error: timed out · r retry · ? details"},
-		{PlayerFailureStreamlinkMissing, "player: streamlink not found: exec: \"streamlink\": executable file not found in $PATH", "Erro: streamlink ausente · r repetir · ? detalhes", "Player error: streamlink missing · r retry · ? details"},
-		{PlayerFailureMPVMissing, "error: Failed to start player: mpv (Player executable not found)", "Erro: mpv ausente · r repetir · ? detalhes", "Player error: mpv missing · r retry · ? details"},
-		{PlayerFailureNoPlugin, "error: No plugin can handle URL: https://example.com/unsupported", "Erro: URL não suportada · sem plugin do streamlink · ? detalhes", "Player error: unsupported URL · no streamlink plugin · ? details"},
-		{PlayerFailureUnknown, "streamlink exited with code 1", "Falha no player: r para tentar de novo · ? detalhes", "Player failed: press r to retry · ? details"},
+		{catalog.PlayerFailureOffline, offlineLine, "Erro: Canal offline · r repetir · ? detalhes", "Player error: channel offline · r retry · ? details"},
+		{catalog.PlayerFailureNetwork, "error: Unable to open URL: https://gql.twitch.tv/gql (Connection refused)", "Erro de rede: r para tentar de novo · ? detalhes", "Network error: press r to retry · ? details"},
+		{catalog.PlayerFailureTimeout, "error: Connection to gql.twitch.tv timed out", "Erro: tempo esgotado · r repetir · ? detalhes", "Player error: timed out · r retry · ? details"},
+		{catalog.PlayerFailureStreamlinkMissing, "player: streamlink not found: exec: \"streamlink\": executable file not found in $PATH", "Erro: streamlink ausente · r repetir · ? detalhes", "Player error: streamlink missing · r retry · ? details"},
+		{catalog.PlayerFailureMPVMissing, "error: Failed to start player: mpv (Player executable not found)", "Erro: mpv ausente · r repetir · ? detalhes", "Player error: mpv missing · r retry · ? details"},
+		{catalog.PlayerFailureNoPlugin, "error: No plugin can handle URL: https://example.com/unsupported", "Erro: URL não suportada · sem plugin do streamlink · ? detalhes", "Player error: unsupported URL · no streamlink plugin · ? details"},
+		{catalog.PlayerFailureUnknown, "streamlink exited with code 1", "Falha no player: r para tentar de novo · ? detalhes", "Player failed: press r to retry · ? details"},
 	}
 	for _, c := range cases {
 		for _, lang := range []string{i18n.LangPTBR, i18n.LangEN} {
@@ -122,7 +123,7 @@ func TestPlayerFailureBrowserMissingNamesTheConfigKey(t *testing.T) {
 		i18n.LangEN:   "Player error: no browser for Kick · set kick_browser · ? details",
 	} {
 		m, _ := newFailureModel(t, lang, 320, "xqc")
-		m = failWith(t, m, 1, PlayerFailureBrowserMissing, line)
+		m = failWith(t, m, 1, catalog.PlayerFailureBrowserMissing, line)
 		bar := ansi.Strip(m.StatusBar())
 		if !strings.Contains(bar, want) || !strings.Contains(bar, line) {
 			t.Errorf("%s: status bar = %q, want %q and the streamlink line", lang, bar, want)
@@ -132,7 +133,7 @@ func TestPlayerFailureBrowserMissingNamesTheConfigKey(t *testing.T) {
 		}
 		// In 80 columns the detail goes, the key stays.
 		narrow, _ := newFailureModel(t, lang, 80, "xqc")
-		narrow = failWith(t, narrow, 1, PlayerFailureBrowserMissing, line)
+		narrow = failWith(t, narrow, 1, catalog.PlayerFailureBrowserMissing, line)
 		if bar := ansi.Strip(narrow.StatusBar()); !strings.Contains(bar, "kick_browser") {
 			t.Errorf("%s: 80 columns lose the config key: %q", lang, bar)
 		}
@@ -141,7 +142,7 @@ func TestPlayerFailureBrowserMissingNamesTheConfigKey(t *testing.T) {
 
 func TestPlayerFailureDetailInHelp(t *testing.T) {
 	m, _ := newFailureModel(t, i18n.LangPTBR, 200, "xqc")
-	m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+	m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
 	m = updated.(Model)
 	if !strings.Contains(ansi.Strip(m.View()), "Último erro do player: "+offlineLine) {
@@ -155,13 +156,13 @@ func TestStalePlayerFailureDoesNotOverwriteCurrentChannel(t *testing.T) {
 	updated, cmd := m.Update(ChannelSelectedMsg{Channel: catalog.Channel{Login: "gaules", DisplayName: "Gaules"}})
 	m = updated.(Model)
 	m = drainCmd(t, m, cmd)
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = updated.(Model)
 
 	// A late offline failure from xqc (generation 1) arrives.
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStateError, Login: "xqc", LastLine: offlineLine, Failure: PlayerFailureOffline})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStateError, Login: "xqc", LastLine: offlineLine, Failure: catalog.PlayerFailureOffline})
 	m = updated.(Model)
-	if m.PlayerState() != PlayerStatePlaying || m.PlayerLogin() != "gaules" || m.PlayerFailure() != PlayerFailureNone {
+	if m.PlayerState() != catalog.PlayerStatePlaying || m.PlayerLogin() != "gaules" || m.PlayerFailure() != catalog.PlayerFailureNone {
 		t.Fatalf("stale failure leaked: state=%q login=%q failure=%q", m.PlayerState(), m.PlayerLogin(), m.PlayerFailure())
 	}
 	if bar := ansi.Strip(m.StatusBar()); strings.Contains(bar, "offline") {
@@ -171,9 +172,9 @@ func TestStalePlayerFailureDoesNotOverwriteCurrentChannel(t *testing.T) {
 	// Same while the switch handshake is still in flight.
 	updated, _ = m.Update(ChannelSelectedMsg{Channel: catalog.Channel{Login: "alanzoka"}})
 	m = updated.(Model)
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: PlayerStateError, Login: "gaules", LastLine: "boom", Failure: PlayerFailureNetwork})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: catalog.PlayerStateError, Login: "gaules", LastLine: "boom", Failure: catalog.PlayerFailureNetwork})
 	m = updated.(Model)
-	if m.PlayerState() != PlayerStateStarting || m.PlayerFailure() != PlayerFailureNone {
+	if m.PlayerState() != catalog.PlayerStateStarting || m.PlayerFailure() != catalog.PlayerFailureNone {
 		t.Fatalf("pre-handshake failure leaked: state=%q failure=%q", m.PlayerState(), m.PlayerFailure())
 	}
 }
@@ -197,9 +198,9 @@ func TestPlayerFailureAt80ColumnsKeepsMainAction(t *testing.T) {
 			"Player failed: press r to retry · ? details",
 		},
 	}
-	failures := []PlayerFailure{
-		PlayerFailureOffline, PlayerFailureNetwork, PlayerFailureTimeout,
-		PlayerFailureStreamlinkMissing, PlayerFailureMPVMissing, PlayerFailureUnknown,
+	failures := []catalog.PlayerFailure{
+		catalog.PlayerFailureOffline, catalog.PlayerFailureNetwork, catalog.PlayerFailureTimeout,
+		catalog.PlayerFailureStreamlinkMissing, catalog.PlayerFailureMPVMissing, catalog.PlayerFailureUnknown,
 	}
 	for lang, msgs := range wants {
 		for i, f := range failures {
@@ -226,7 +227,7 @@ func TestPlayerFailureAt80ColumnsWithChat(t *testing.T) {
 	m, _, _ := setupTwoPanelModel(t)
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 14})
 	m = updated.(Model)
-	m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+	m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 	bar := ansi.Strip(m.StatusBar())
 	if !strings.Contains(bar, "Player error: channel offline · r retry · ? details") {
 		t.Fatalf("main action truncated with chat connected:\n%q", bar)
@@ -235,10 +236,10 @@ func TestPlayerFailureAt80ColumnsWithChat(t *testing.T) {
 
 func TestRetryKeyRestartsFailedPlayback(t *testing.T) {
 	m, pb := newFailureModel(t, i18n.LangPTBR, 120, "gaules")
-	m = failWith(t, m, 1, PlayerFailureNetwork, "error: Unable to open URL")
+	m = failWith(t, m, 1, catalog.PlayerFailureNetwork, "error: Unable to open URL")
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
 	m = updated.(Model)
-	if m.PlayerState() != PlayerStateStarting || m.PlayerFailure() != PlayerFailureNone {
+	if m.PlayerState() != catalog.PlayerStateStarting || m.PlayerFailure() != catalog.PlayerFailureNone {
 		t.Fatalf("after r: state=%q failure=%q", m.PlayerState(), m.PlayerFailure())
 	}
 	m = drainCmd(t, m, cmd)
@@ -304,7 +305,7 @@ func setupStaleLiveListing(t *testing.T) Model {
 
 func TestOfflinePlayFailureMarksChannelOfflineInListFavoritesRecents(t *testing.T) {
 	m := setupStaleLiveListing(t)
-	m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+	m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 
 	assertOfflineCleared := func(t *testing.T, where string, ch catalog.Channel) {
 		t.Helper()
@@ -352,7 +353,7 @@ func TestOfflinePlayFailureMarksChannelOfflineInListFavoritesRecents(t *testing.
 }
 
 func TestNetworkOrTimeoutFailureDoesNotChangeAvailability(t *testing.T) {
-	for _, f := range []PlayerFailure{PlayerFailureNetwork, PlayerFailureTimeout, PlayerFailureUnknown} {
+	for _, f := range []catalog.PlayerFailure{catalog.PlayerFailureNetwork, catalog.PlayerFailureTimeout, catalog.PlayerFailureUnknown} {
 		t.Run(string(f), func(t *testing.T) {
 			m := setupStaleLiveListing(t)
 			beforeCh := m.Channels()
@@ -387,20 +388,20 @@ func TestStaleOfflineFailureDoesNotMarkCurrentChannel(t *testing.T) {
 	updated, cmd := m.Update(ChannelSelectedMsg{Channel: liveChannel("gaules-id", "gaules", "Gaules", 8500)})
 	m = updated.(Model)
 	m = drainCmd(t, m, cmd)
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = updated.(Model)
 
 	// Late offline failure from xqc (generation 1) must be ignored.
 	updated, _ = m.Update(PlayerStatusMsg{
 		Generation: 1,
-		State:      PlayerStateError,
+		State:      catalog.PlayerStateError,
 		Login:      "xqc",
 		LastLine:   offlineLine,
-		Failure:    PlayerFailureOffline,
+		Failure:    catalog.PlayerFailureOffline,
 	})
 	m = updated.(Model)
 
-	if m.PlayerState() != PlayerStatePlaying || m.PlayerLogin() != "gaules" {
+	if m.PlayerState() != catalog.PlayerStatePlaying || m.PlayerLogin() != "gaules" {
 		t.Fatalf("stale failure affected player: state=%q login=%q", m.PlayerState(), m.PlayerLogin())
 	}
 	ch, _ := channelByLogin(m.Channels(), "xqc")
@@ -415,7 +416,7 @@ func TestStaleOfflineFailureDoesNotMarkCurrentChannel(t *testing.T) {
 
 func TestOfflinePlayFailurePreservesOtherChannelViewers(t *testing.T) {
 	m := setupStaleLiveListing(t)
-	m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+	m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 
 	other, ok := channelByLogin(m.Channels(), "gaules")
 	if !ok {
@@ -445,9 +446,9 @@ func TestPlayerTerminalStatesRender(t *testing.T) {
 				m, pb := newFailureModel(t, lang, size[0], "xaryu")
 				updated, _ := m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
 				m = updated.(Model)
-				m.chat.panel.state = ChatStateConnected
+				m.chat.panel.state = catalog.ChatStateConnected
 				m.chat.panel.channel = "xaryu"
-				updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "xaryu", Volume: 100})
+				updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "xaryu", Volume: 100})
 				playing := updated.(Model)
 				updated, cmd := playing.Update(tea.KeyMsg{Type: tea.KeyCtrlX})
 				stopped := drainCmd(t, updated.(Model), cmd)
@@ -455,7 +456,7 @@ func TestPlayerTerminalStatesRender(t *testing.T) {
 				if pb.stopped == 0 || !strings.Contains(neutral, m.t("player.ended")) || strings.Contains(neutral, m.t("player.fail.unknown")) {
 					t.Fatalf("intentional stop must stay visible and neutral:\n%s", neutral)
 				}
-				for _, failure := range []PlayerFailure{PlayerFailureNone, PlayerFailureUnknown, PlayerFailureOffline, PlayerFailureNetwork, PlayerFailureTimeout, PlayerFailureStreamlinkMissing, PlayerFailureMPVMissing} {
+				for _, failure := range []catalog.PlayerFailure{catalog.PlayerFailureNone, catalog.PlayerFailureUnknown, catalog.PlayerFailureOffline, catalog.PlayerFailureNetwork, catalog.PlayerFailureTimeout, catalog.PlayerFailureStreamlinkMissing, catalog.PlayerFailureMPVMissing} {
 					failed := failWith(t, playing, 1, failure, "")
 					failed.notices.status = "secondary notice"
 					failed.chat.copyNotice = "copy notice"
@@ -465,7 +466,7 @@ func TestPlayerTerminalStatesRender(t *testing.T) {
 					if !strings.Contains(view, want) || !strings.Contains(want, "r ") || !strings.Contains(want, "?") || strings.Contains(view, m.t("player.ended")) {
 						t.Fatalf("failure %q must retain label, reason and actions:\n%s", failure, view)
 					}
-					if failure == PlayerFailureUnknown {
+					if failure == catalog.PlayerFailureUnknown {
 						t.Logf("FAILURE\n%s\nSTOPPED\n%s", view, neutral)
 					}
 				}
@@ -490,10 +491,10 @@ func TestPlayerFailureNoPlugin_UIUsable(t *testing.T) {
 			// Delivery of PlayerFailureNoPlugin status message
 			msg := PlayerStatusMsg{
 				Generation: initialGen,
-				State:      PlayerStateError,
+				State:      catalog.PlayerStateError,
 				Login:      m.PlayerLogin(),
 				LastLine:   noPluginLine,
-				Failure:    PlayerFailureNoPlugin,
+				Failure:    catalog.PlayerFailureNoPlugin,
 			}
 			updated, cmd := m.Update(msg)
 			m = updated.(Model)
@@ -548,10 +549,10 @@ func TestPlayerFailureStreamlinkMissing_ShowsManualInstallHint(t *testing.T) {
 			// Failure with DownloadFailed == false (e.g. macOS where managed download is not attempted)
 			msg := PlayerStatusMsg{
 				Generation:     1,
-				State:          PlayerStateError,
+				State:          catalog.PlayerStateError,
 				Login:          "xaryu",
 				LastLine:       "streamlink: command not found",
-				Failure:        PlayerFailureStreamlinkMissing,
+				Failure:        catalog.PlayerFailureStreamlinkMissing,
 				DownloadFailed: false,
 			}
 			updated, _ := m.Update(msg)
@@ -597,10 +598,10 @@ func TestPlayerFailureMPVMissing_ShowsManualInstallHint(t *testing.T) {
 			m, _ := newFailureModel(t, lang, 200, "xaryu")
 			msg := PlayerStatusMsg{
 				Generation: 1,
-				State:      PlayerStateError,
+				State:      catalog.PlayerStateError,
 				Login:      "xaryu",
 				LastLine:   "mpv: command not found",
-				Failure:    PlayerFailureMPVMissing,
+				Failure:    catalog.PlayerFailureMPVMissing,
 			}
 			updated, _ := m.Update(msg)
 			m = updated.(Model)

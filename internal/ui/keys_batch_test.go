@@ -2,9 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -110,7 +111,7 @@ func TestBatchedMixedRunesAndShortcuts(t *testing.T) {
 	m = updated.(Model)
 	updated, _ = m.Update(PlayerStatusMsg{
 		Generation: m.Generation(),
-		State:      PlayerStatePlaying,
+		State:      catalog.PlayerStatePlaying,
 		Login:      "gaules",
 		Volume:     50,
 	})

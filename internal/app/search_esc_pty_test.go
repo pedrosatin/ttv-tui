@@ -4,10 +4,11 @@ package app
 
 import (
 	"context"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // searchEscSource backs the ticket 03 PTY: one category with a live channel,

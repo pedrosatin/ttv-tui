@@ -3,11 +3,12 @@ package ui
 import (
 	"errors"
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -72,7 +73,7 @@ type barState struct {
 	glyph string
 }
 
-func playingState(state PlayerState, login string) func(t *testing.T, m Model) Model {
+func playingState(state catalog.PlayerState, login string) func(t *testing.T, m Model) Model {
 	return func(_ *testing.T, m Model) Model {
 		m.player.windowNotice = false
 		m.player.state = state
@@ -85,12 +86,12 @@ func playingState(state PlayerState, login string) func(t *testing.T, m Model) M
 
 func barStates() []barState {
 	return []barState{
-		{"playing", playingState(PlayerStatePlaying, "gaules"), glyphPlaying},
-		{"paused", playingState(PlayerStatePaused, "zackrawrr"), glyphPaused},
-		{"starting", playingState(PlayerStateStarting, "gaules"), ""},
-		{"break", playingState(PlayerStateBreak, "gaules"), ""},
+		{"playing", playingState(catalog.PlayerStatePlaying, "gaules"), glyphPlaying},
+		{"paused", playingState(catalog.PlayerStatePaused, "zackrawrr"), glyphPaused},
+		{"starting", playingState(catalog.PlayerStateStarting, "gaules"), ""},
+		{"break", playingState(catalog.PlayerStateBreak, "gaules"), ""},
 		{"player-error", func(t *testing.T, m Model) Model {
-			return failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+			return failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 		}, glyphError},
 		{"list-error", func(_ *testing.T, m Model) Model {
 			m.list.err = errors.New("boom")
@@ -104,7 +105,7 @@ func barStates() []barState {
 			m.chat.copyNotice = m.t("chat.copy.failed")
 			return m
 		}, glyphWarning},
-		{"ended", playingState(PlayerStateEnded, "gaules"), ""},
+		{"ended", playingState(catalog.PlayerStateEnded, "gaules"), ""},
 	}
 }
 
@@ -147,7 +148,7 @@ func TestStatusBarLongLoginKeepsVolumeAndFilterAt80(t *testing.T) {
 	for _, lang := range orientationLangs {
 		// 18 is the case from the review; 25 is the longest login Twitch allows.
 		for _, login := range []string{"zackrawrr_official", "a_login_of_25_characters_"} {
-			for _, state := range []PlayerState{PlayerStatePlaying, PlayerStatePaused} {
+			for _, state := range []catalog.PlayerState{catalog.PlayerStatePlaying, catalog.PlayerStatePaused} {
 				t.Run(fmt.Sprintf("%s/%d/%s", lang, len(login), state), func(t *testing.T) {
 					m := playingState(state, login)(t, statusTestModel(t, lang, 80))
 					m.list.prefs.languages = []string{"pt"}
@@ -155,7 +156,7 @@ func TestStatusBarLongLoginKeepsVolumeAndFilterAt80(t *testing.T) {
 					bar := ansi.Strip(m.StatusBar())
 					assertStatusWidth(t, bar, 80)
 					main := fmt.Sprintf(m.t("player.playing"), login)
-					if state == PlayerStatePaused {
+					if state == catalog.PlayerStatePaused {
 						main = fmt.Sprintf(m.t("player.paused"), login)
 					}
 					for _, want := range []string{main, m.playerVolumeText(), "PT · 500+", m.t("status.quit_hint")} {
@@ -176,7 +177,7 @@ func TestStatusBarCutOrderAtEveryWidth(t *testing.T) {
 	login := "zackrawrr_official"
 	for _, lang := range orientationLangs {
 		for width := 40; width <= 160; width++ {
-			m := playingState(PlayerStatePlaying, login)(t, statusTestModel(t, lang, width))
+			m := playingState(catalog.PlayerStatePlaying, login)(t, statusTestModel(t, lang, width))
 			m.list.prefs.languages = []string{"pt"}
 			m.list.prefs.minViewers = 500
 			m.layout.showList = false // layout: chat, so the layout token is in play.
@@ -208,7 +209,7 @@ func TestStatusBarTitleYieldsBeforeContext(t *testing.T) {
 	category := "Chess"
 	freed := false
 	for width := 80; width <= 160; width++ {
-		m := playingState(PlayerStatePlaying, "gaules")(t, statusTestModel(t, i18n.LangPTBR, width))
+		m := playingState(catalog.PlayerStatePlaying, "gaules")(t, statusTestModel(t, i18n.LangPTBR, width))
 		m.list.selectedChannel.CategoryName = &category
 		m.layout.focus = FocusList
 		bar := ansi.Strip(m.StatusBar())
@@ -272,14 +273,14 @@ func TestStatusGlyphLeadsTheMessage(t *testing.T) {
 		apply func(t *testing.T, m Model) Model
 		want  func(m Model) string
 	}{
-		{"playing", playingState(PlayerStatePlaying, "gaules"), func(m Model) string {
+		{"playing", playingState(catalog.PlayerStatePlaying, "gaules"), func(m Model) string {
 			return glyphPlaying + " " + fmt.Sprintf(m.t("player.playing"), "gaules")
 		}},
-		{"paused", playingState(PlayerStatePaused, "gaules"), func(m Model) string {
+		{"paused", playingState(catalog.PlayerStatePaused, "gaules"), func(m Model) string {
 			return glyphPaused + " " + fmt.Sprintf(m.t("player.paused"), "gaules")
 		}},
 		{"error", func(t *testing.T, m Model) Model {
-			return failWith(t, m, 1, PlayerFailureNetwork, "")
+			return failWith(t, m, 1, catalog.PlayerFailureNetwork, "")
 		}, func(m Model) string { return glyphError + " " + m.t("player.fail.network") }},
 		{"warning", func(_ *testing.T, m Model) Model {
 			m.notices.corrupt = "store.corrupt"
@@ -338,7 +339,7 @@ func TestWarningNoticesCarryTheGlyph(t *testing.T) {
 	if bar := ansi.Strip(m.StatusBar()); !strings.Contains(bar, want) {
 		t.Fatalf("bar lacks %q:\n%q", want, bar)
 	}
-	m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100, InputConfFailed: true})
+	m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100, InputConfFailed: true})
 	want = glyphWarning + " " + m.t("player.warn.input_conf")
 	m.width = 120
 	if bar := ansi.Strip(m.StatusBar()); !strings.Contains(bar, want) {
@@ -349,7 +350,7 @@ func TestWarningNoticesCarryTheGlyph(t *testing.T) {
 func volumeModel(t *testing.T, lang string, width, volume int) (Model, *fakePlayback) {
 	t.Helper()
 	m, pb := newFailureModel(t, lang, width, "gaules")
-	m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: volume})
+	m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: volume})
 	m.player.windowNotice = false
 	return m, pb
 }
@@ -411,8 +412,8 @@ func TestVolumeBelowTheLimitStaysQuiet(t *testing.T) {
 
 func TestVolumeNoticeLeavesWhenThePlayerMoves(t *testing.T) {
 	updates := map[string]PlayerStatusMsg{
-		"volume": {Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 80},
-		"state":  {Generation: 1, State: PlayerStatePaused, Login: "gaules", Volume: 100},
+		"volume": {Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 80},
+		"state":  {Generation: 1, State: catalog.PlayerStatePaused, Login: "gaules", Volume: 100},
 	}
 	for name, msg := range updates {
 		t.Run(name, func(t *testing.T) {
@@ -420,7 +421,7 @@ func TestVolumeNoticeLeavesWhenThePlayerMoves(t *testing.T) {
 			m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'+'}})
 			notice := m.t("player.vol_max")
 			// The same status again changes nothing, so the notice stays.
-			m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+			m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 			if !strings.Contains(ansi.Strip(m.StatusBar()), notice) {
 				t.Fatalf("an unchanged status dropped the notice:\n%q", ansi.Strip(m.StatusBar()))
 			}
@@ -435,7 +436,7 @@ func TestVolumeNoticeLeavesWhenThePlayerMoves(t *testing.T) {
 func TestVolumeLimitDoesNotOutrankPlayerFailure(t *testing.T) {
 	m, _ := volumeModel(t, i18n.LangPTBR, 80, 100)
 	m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'+'}})
-	m = failWith(t, m, 1, PlayerFailureNetwork, "error: Unable to open URL")
+	m = failWith(t, m, 1, catalog.PlayerFailureNetwork, "error: Unable to open URL")
 	bar := ansi.Strip(m.StatusBar())
 	if !strings.Contains(bar, glyphError+" "+m.t("player.fail.network")) {
 		t.Fatalf("player failure must lead:\n%q", bar)
@@ -456,9 +457,9 @@ func TestVolumeKeysWithoutPlayerStaySilent(t *testing.T) {
 }
 
 func TestPlayerFailureStillLeadsWithFilterAndNotices(t *testing.T) {
-	failures := []PlayerFailure{
-		PlayerFailureOffline, PlayerFailureNetwork, PlayerFailureTimeout,
-		PlayerFailureStreamlinkMissing, PlayerFailureMPVMissing, PlayerFailureUnknown,
+	failures := []catalog.PlayerFailure{
+		catalog.PlayerFailureOffline, catalog.PlayerFailureNetwork, catalog.PlayerFailureTimeout,
+		catalog.PlayerFailureStreamlinkMissing, catalog.PlayerFailureMPVMissing, catalog.PlayerFailureUnknown,
 	}
 	for _, lang := range orientationLangs {
 		for _, f := range failures {
@@ -488,7 +489,7 @@ func TestPlayerFailureStillLeadsWithFilterAndNotices(t *testing.T) {
 }
 
 func TestListErrorDetailOutranksVolume(t *testing.T) {
-	m := playingState(PlayerStatePlaying, "gaules")(t, statusTestModel(t, i18n.LangPTBR, 120))
+	m := playingState(catalog.PlayerStatePlaying, "gaules")(t, statusTestModel(t, i18n.LangPTBR, 120))
 	m.list.err = errors.New("boom")
 	bar := ansi.Strip(m.StatusBar())
 	if !strings.Contains(bar, glyphError+" "+m.listErrorAction()) || !strings.Contains(bar, "boom") {
@@ -502,7 +503,7 @@ func TestListErrorDetailOutranksVolume(t *testing.T) {
 func TestWindowNoticeKeepsVolumeAt80(t *testing.T) {
 	for _, lang := range orientationLangs {
 		m := statusTestModel(t, lang, 80)
-		m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 85})
+		m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 85})
 		m.player.windowNotice = true
 		bar := ansi.Strip(m.StatusBar())
 		for _, want := range []string{m.t("player.window_notice"), m.playerVolumeText(), m.t("status.quit_hint")} {
@@ -515,9 +516,9 @@ func TestWindowNoticeKeepsVolumeAt80(t *testing.T) {
 
 func TestStatusBarNeverExceedsWidth(t *testing.T) {
 	states := append(barStates(),
-		barState{name: "wide-name", apply: playingState(PlayerStatePlaying, "配信者のチャンネル名前")},
+		barState{name: "wide-name", apply: playingState(catalog.PlayerStatePlaying, "配信者のチャンネル名前")},
 		barState{name: "long-filter", apply: func(t *testing.T, m Model) Model {
-			m = playingState(PlayerStatePaused, "a_login_of_25_characters_")(t, m)
+			m = playingState(catalog.PlayerStatePaused, "a_login_of_25_characters_")(t, m)
 			m.list.prefs.languages = []string{"pt", "en", "es", "fr", "de", "it", "ja"}
 			m.list.prefs.minViewers = 10000
 			return m
@@ -532,12 +533,12 @@ func TestStatusBarNeverExceedsWidth(t *testing.T) {
 			return m
 		}},
 		barState{name: "volume-max", apply: func(t *testing.T, m Model) Model {
-			m = playingState(PlayerStatePlaying, "a_login_of_25_characters_")(t, m)
+			m = playingState(catalog.PlayerStatePlaying, "a_login_of_25_characters_")(t, m)
 			m.notices.status = m.t("player.vol_max")
 			return m
 		}},
 		barState{name: "player-error-detail", apply: func(t *testing.T, m Model) Model {
-			return failWith(t, m, 1, PlayerFailureUnknown, strings.Repeat("streamlink exited with code 1 ", 12))
+			return failWith(t, m, 1, catalog.PlayerFailureUnknown, strings.Repeat("streamlink exited with code 1 ", 12))
 		}},
 	)
 	for _, lang := range orientationLangs {

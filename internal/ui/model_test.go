@@ -844,7 +844,7 @@ func (f *fakePlayback) StartTarget(target PlayTarget, selection uint64) tea.Cmd 
 	f.targets = append(f.targets, target)
 	msg := f.startMsg
 	if msg.State == "" {
-		msg = PlayerStatusMsg{Generation: uint64(len(f.started)), State: PlayerStateStarting, Login: label, Volume: 100, Selection: selection}
+		msg = PlayerStatusMsg{Generation: uint64(len(f.started)), State: catalog.PlayerStateStarting, Login: label, Volume: 100, Selection: selection}
 	} else {
 		msg.Selection = selection
 		msg.Login = label
@@ -862,7 +862,7 @@ func (f *fakePlayback) Stop() tea.Cmd {
 	f.stopped++
 	return func() tea.Msg {
 		f.cmdOrder = append(f.cmdOrder, "stop")
-		return PlayerStatusMsg{State: PlayerStateEnded}
+		return PlayerStatusMsg{State: catalog.PlayerStateEnded}
 	}
 }
 
@@ -938,7 +938,7 @@ func TestChannelSelectedStartsPlaybackAndShowsStatus(t *testing.T) {
 	if m.player.awaiting == 0 {
 		t.Fatal("expected a Start reply awaited after ChannelSelected")
 	}
-	if m.PlayerState() != PlayerStateStarting {
+	if m.PlayerState() != catalog.PlayerStateStarting {
 		t.Fatalf("PlayerState=%q want iniciando", m.PlayerState())
 	}
 	if cmd == nil {
@@ -961,9 +961,9 @@ func TestChannelSelectedStartsPlaybackAndShowsStatus(t *testing.T) {
 		t.Fatalf("status bar missing starting text: %q", view)
 	}
 
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = updated.(Model)
-	if m.PlayerState() != PlayerStatePlaying {
+	if m.PlayerState() != catalog.PlayerStatePlaying {
 		t.Fatalf("PlayerState=%q", m.PlayerState())
 	}
 	if !strings.Contains(m.View(), "Playing gaules") {
@@ -977,7 +977,7 @@ func TestChannelSelectedStartsPlaybackAndShowsStatus(t *testing.T) {
 func TestPlayerControlKeys(t *testing.T) {
 	m, w := openChannelList(t, 80, 24)
 	pb := w.playback
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 50})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 50})
 	m = chatLines(t, m, [2]string{"Fulano", "oi"})
 	m = play(t, m, "tab")
 	if m.Focus() != FocusChat {
@@ -1000,8 +1000,8 @@ func TestPlayerControlKeys(t *testing.T) {
 		t.Fatalf("volDeltas=%v want [5 -5]", pb.volDeltas)
 	}
 
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePaused, Login: "gaules", Volume: 45})
-	if m.PlayerState() != PlayerStatePaused {
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePaused, Login: "gaules", Volume: 45})
+	if m.PlayerState() != catalog.PlayerStatePaused {
 		t.Fatalf("PlayerState=%q", m.PlayerState())
 	}
 	bar := m.StatusBar()
@@ -1013,7 +1013,7 @@ func TestPlayerControlKeys(t *testing.T) {
 	if pb.stopped != 1 {
 		t.Fatalf("stopped=%d want 1", pb.stopped)
 	}
-	if m.PlayerState() != PlayerStateEnded {
+	if m.PlayerState() != catalog.PlayerStateEnded {
 		t.Fatalf("PlayerState=%q want encerrado", m.PlayerState())
 	}
 	if m.Quitting() {
@@ -1032,7 +1032,7 @@ func TestSpaceDoesNotPauseWhileComposing(t *testing.T) {
 	m = updated.(Model)
 	updated, _ = m.Update(cmd())
 	m = updated.(Model)
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = updated.(Model)
 
 	m.setFocus(FocusChat)
@@ -1081,9 +1081,9 @@ func TestPlayerStatusDiscardsStaleGeneration(t *testing.T) {
 		t.Fatalf("gen=%d want 2", m.PlayerGeneration())
 	}
 
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "aaa"})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "aaa"})
 	m = updated.(Model)
-	if m.PlayerState() == PlayerStatePlaying && m.PlayerLogin() == "aaa" {
+	if m.PlayerState() == catalog.PlayerStatePlaying && m.PlayerLogin() == "aaa" {
 		t.Fatal("stale generation event must not change current player status")
 	}
 	if m.PlayerLogin() != "bbb" {
@@ -1108,26 +1108,26 @@ func TestPlayerBreakStaleGenerationAndRecovery(t *testing.T) {
 		updated, _ = m.Update(cmd())
 		m = updated.(Model)
 	}
-	updated, _ := m.Update(PlayerStatusMsg{Generation: 2, State: PlayerStatePlaying, Login: "bbb", Volume: 80})
+	updated, _ := m.Update(PlayerStatusMsg{Generation: 2, State: catalog.PlayerStatePlaying, Login: "bbb", Volume: 80})
 	m = updated.(Model)
 
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStateBreak, Login: "aaa", BreakElapsed: 9 * time.Second, Volume: 80})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStateBreak, Login: "aaa", BreakElapsed: 9 * time.Second, Volume: 80})
 	m = updated.(Model)
-	if m.PlayerState() != PlayerStatePlaying {
+	if m.PlayerState() != catalog.PlayerStatePlaying {
 		t.Fatalf("stale break changed state to %s", m.PlayerState())
 	}
 	if strings.Contains(m.playerStatusText(), "Intervalo") {
 		t.Fatalf("status shows interval from old generation: %q", m.playerStatusText())
 	}
 
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: PlayerStateBreak, Login: "bbb", BreakElapsed: 3 * time.Second, Volume: 80})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: catalog.PlayerStateBreak, Login: "bbb", BreakElapsed: 3 * time.Second, Volume: 80})
 	m = updated.(Model)
 	if got := m.playerStatusText(); !strings.Contains(got, "Intervalo comercial: o vídeo volta sozinho (3s)") {
 		t.Fatalf("break text = %q", got)
 	}
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: PlayerStatePlaying, Login: "bbb", Volume: 80})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: catalog.PlayerStatePlaying, Login: "bbb", Volume: 80})
 	m = updated.(Model)
-	if got := m.playerStatusText(); m.PlayerState() != PlayerStatePlaying || strings.Contains(got, "Intervalo") {
+	if got := m.playerStatusText(); m.PlayerState() != catalog.PlayerStatePlaying || strings.Contains(got, "Intervalo") {
 		t.Fatalf("after break end: state=%s text=%q", m.PlayerState(), got)
 	}
 }
@@ -1169,12 +1169,12 @@ func TestPlayerVolumeClampedInUIAndStaleSwitchEventsDiscarded(t *testing.T) {
 	m = updated.(Model)
 	updated, _ = m.Update(PlayerStatusMsg{
 		Generation: 1,
-		State:      PlayerStatePlaying,
+		State:      catalog.PlayerStatePlaying,
 		Login:      "chanA",
 		Volume:     35,
 	})
 	m = updated.(Model)
-	if m.PlayerLogin() != "chanB" || m.PlayerState() != PlayerStateStarting {
+	if m.PlayerLogin() != "chanB" || m.PlayerState() != catalog.PlayerStateStarting {
 		t.Fatalf("in-flight gen 1 event leaked during switch: login=%q state=%q", m.PlayerLogin(), m.PlayerState())
 	}
 
@@ -1186,21 +1186,21 @@ func TestPlayerVolumeClampedInUIAndStaleSwitchEventsDiscarded(t *testing.T) {
 	}
 
 	// Out-of-bounds high volume in PlayerStatusMsg is clamped to 100.
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: PlayerStatePlaying, Login: "chanB", Volume: 135})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: catalog.PlayerStatePlaying, Login: "chanB", Volume: 135})
 	m = updated.(Model)
 	if m.PlayerVolume() != 100 || !strings.Contains(m.View(), "vol 100") {
 		t.Fatalf("PlayerVolume = %d (want 100), view = %q", m.PlayerVolume(), m.View())
 	}
 
 	// Volume 0 (muted) on playing state updates PlayerVolume to 0 and renders "vol 0".
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: PlayerStatePlaying, Login: "chanB", Volume: 0})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: catalog.PlayerStatePlaying, Login: "chanB", Volume: 0})
 	m = updated.(Model)
 	if m.PlayerVolume() != 0 || !strings.Contains(m.View(), "vol 0") {
 		t.Fatalf("PlayerVolume = %d (want 0), view = %q", m.PlayerVolume(), m.View())
 	}
 
 	// Negative volume is clamped to 0.
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: PlayerStatePaused, Login: "chanB", Volume: -15})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 2, State: catalog.PlayerStatePaused, Login: "chanB", Volume: -15})
 	m = updated.(Model)
 	if m.PlayerVolume() != 0 {
 		t.Fatalf("PlayerVolume = %d, want 0", m.PlayerVolume())

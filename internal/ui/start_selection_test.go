@@ -1,9 +1,10 @@
 package ui
 
 import (
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"slices"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
@@ -17,8 +18,8 @@ func TestStartReplyOfEarlierSelectionIsIgnored(t *testing.T) {
 	if err != nil {
 		t.Fatalf("i18n.New: %v", err)
 	}
-	pb := &fakePlayback{startMsg: PlayerStatusMsg{Generation: 1, State: PlayerStateError,
-		LastLine: "player: superseded before attach", Failure: PlayerFailureUnknown}}
+	pb := &fakePlayback{startMsg: PlayerStatusMsg{Generation: 1, State: catalog.PlayerStateError,
+		LastLine: "player: superseded before attach", Failure: catalog.PlayerFailureUnknown}}
 	m := newClassicModel(cat, WithPlayback(pb))
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m = updated.(Model)
@@ -30,7 +31,7 @@ func TestStartReplyOfEarlierSelectionIsIgnored(t *testing.T) {
 	m = updated.(Model)
 
 	m = drainCmd(t, m, startX)
-	if m.PlayerState() != PlayerStateStarting || m.PlayerLogin() != "gaules" {
+	if m.PlayerState() != catalog.PlayerStateStarting || m.PlayerLogin() != "gaules" {
 		t.Fatalf("after the reply for xqc: state=%q login=%q, want iniciando on gaules", m.PlayerState(), m.PlayerLogin())
 	}
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
@@ -40,7 +41,7 @@ func TestStartReplyOfEarlierSelectionIsIgnored(t *testing.T) {
 	}
 
 	m = drainCmd(t, m, startY)
-	if m.PlayerState() != PlayerStateStarting || m.PlayerLogin() != "gaules" || m.PlayerGeneration() != 2 {
+	if m.PlayerState() != catalog.PlayerStateStarting || m.PlayerLogin() != "gaules" || m.PlayerGeneration() != 2 {
 		t.Fatalf("after the reply for gaules: state=%q login=%q gen=%d", m.PlayerState(), m.PlayerLogin(), m.PlayerGeneration())
 	}
 }

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/pedrosatin/ttv-tui/internal/pathlookup"
 )
 
@@ -101,14 +103,14 @@ func TestManagerMissingMpvWhenOnlyRelativeOnPath(t *testing.T) {
 	if err == nil {
 		t.Fatal("Start must fail without an mpv on an absolute PATH entry")
 	}
-	if got := FailureOf(err); got != FailureMPVMissing {
-		t.Fatalf("FailureOf(%v) = %q, want %q", err, got, FailureMPVMissing)
+	if got := FailureOf(err); got != catalog.PlayerFailureMPVMissing {
+		t.Fatalf("FailureOf(%v) = %q, want %q", err, got, catalog.PlayerFailureMPVMissing)
 	}
 	if !strings.Contains(err.Error(), "mpv not found") {
 		t.Fatalf("error %q does not say mpv was not found", err)
 	}
-	if ev := waitError(t, mgr, gen, time.Second); ev.Failure != FailureMPVMissing {
-		t.Fatalf("event Failure = %q, want %q", ev.Failure, FailureMPVMissing)
+	if ev := waitError(t, mgr, gen, time.Second); ev.Failure != catalog.PlayerFailureMPVMissing {
+		t.Fatalf("event Failure = %q, want %q", ev.Failure, catalog.PlayerFailureMPVMissing)
 	}
 }
 
@@ -121,8 +123,8 @@ func TestManagerRefusesRelativeMpv(t *testing.T) {
 	})
 	t.Cleanup(mgr.Close)
 	_, err := mgr.Start(testTarget("gaules"))
-	if got := FailureOf(err); got != FailureMPVMissing {
-		t.Fatalf("FailureOf(%v) = %q, want %q", err, got, FailureMPVMissing)
+	if got := FailureOf(err); got != catalog.PlayerFailureMPVMissing {
+		t.Fatalf("FailureOf(%v) = %q, want %q", err, got, catalog.PlayerFailureMPVMissing)
 	}
 }
 
@@ -166,7 +168,7 @@ exit 1
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateError, 10*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateError, 10*time.Second)
 
 	pwd, err := os.ReadFile(script + ".pwd")
 	if err != nil {

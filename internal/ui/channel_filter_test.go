@@ -1,9 +1,10 @@
 package ui
 
 import (
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
@@ -114,13 +115,13 @@ func TestChannelFilterMenuToggleClearClose(t *testing.T) {
 	// Languages are sorted (EN before PT); move onto the PT row and toggle.
 	for i := 0; i < len(m.list.prefs.menuItems); i++ {
 		item := m.list.prefs.menuItems[m.list.prefs.menuIndex]
-		if item.Kind == filterMenuLang && item.Language == "pt" {
+		if item == (filterMenuLang{"pt"}) {
 			break
 		}
 		next, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
 		m = next.(Model)
 	}
-	if cur := m.list.prefs.menuItems[m.list.prefs.menuIndex]; cur.Kind != filterMenuLang || cur.Language != "pt" {
+	if cur := m.list.prefs.menuItems[m.list.prefs.menuIndex]; cur != (filterMenuLang{"pt"}) {
 		t.Fatalf("failed to highlight PT row: %+v", m.list.prefs.menuItems[m.list.prefs.menuIndex])
 	}
 	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -139,7 +140,7 @@ func TestChannelFilterMenuToggleClearClose(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		if m.list.prefs.menuIndex < len(m.list.prefs.menuItems) {
 			cur := m.list.prefs.menuItems[m.list.prefs.menuIndex]
-			if cur.Kind == filterMenuAudience && cur.Audience == 500 {
+			if cur == (filterMenuAudience{500}) {
 				break
 			}
 		}
@@ -147,7 +148,7 @@ func TestChannelFilterMenuToggleClearClose(t *testing.T) {
 		m = next.(Model)
 	}
 	item := m.list.prefs.menuItems[m.list.prefs.menuIndex]
-	if item.Kind != filterMenuAudience || item.Audience != 500 {
+	if item != (filterMenuAudience{500}) {
 		t.Fatalf("failed to land on 500 audience row: %+v items=%+v", item, m.list.prefs.menuItems)
 	}
 	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{' '}})

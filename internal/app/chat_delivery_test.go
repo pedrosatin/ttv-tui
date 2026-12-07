@@ -2,11 +2,12 @@ package app
 
 import (
 	"context"
+	"net"
+	"testing"
+
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/chat"
 	"github.com/pedrosatin/ttv-tui/internal/ui"
-	"net"
-	"testing"
 )
 
 func TestDeliveryBeforeJoin(t *testing.T) {
@@ -17,7 +18,7 @@ func TestDeliveryBeforeJoin(t *testing.T) {
 	defer m.Close()
 	bridge := newTwitchChatBridge(t, m)
 	_ = bridge.Join(catalog.Channel{Login: "newchannel"}) // The command has been requested but has not run.
-	msg := bridge.Send(ui.ChatSendRequest{Channel: "newchannel", Nonce: "pending", Body: "hello"})()
+	msg := bridge.Send(catalog.ChatSendRequest{Channel: "newchannel", Nonce: "pending", Body: "hello"})()
 	ev, ok := msg.(ui.ChatEventMsg)
 	if !ok || len(ev.SendUpdates) != 1 || ev.SendUpdates[0].Status == chat.DeliveryNone || ev.SendUpdates[0].Status == chat.DeliverySending {
 		t.Fatalf("send before Join has no final status: %#v", msg)

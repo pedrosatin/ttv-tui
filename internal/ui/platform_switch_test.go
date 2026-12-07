@@ -271,9 +271,9 @@ func TestPlatformKey_LeavesPlaybackAndChatAlone(t *testing.T) {
 	m = drainAll(t, m, cmd)
 	m, cmd = pressKey(m, tea.KeyMsg{Type: tea.KeyEnter})
 	m = drainAll(t, m, cmd)
-	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "twitchone", Volume: 100})
+	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "twitchone", Volume: 100})
 	m = updated.(Model)
-	if len(pb.started) != 1 || m.PlayerState() != PlayerStatePlaying {
+	if len(pb.started) != 1 || m.PlayerState() != catalog.PlayerStatePlaying {
 		t.Fatalf("setup: started %v state %q", pb.started, m.PlayerState())
 	}
 
@@ -281,7 +281,7 @@ func TestPlatformKey_LeavesPlaybackAndChatAlone(t *testing.T) {
 	if m.ListPlatform() != platform.Kick || m.Mode() != ModeCategories {
 		t.Fatalf("platform %q mode %q", m.ListPlatform(), m.Mode())
 	}
-	if pb.stopped != 0 || len(pb.started) != 1 || m.PlayerState() != PlayerStatePlaying || m.PlayerLogin() != "twitchone" {
+	if pb.stopped != 0 || len(pb.started) != 1 || m.PlayerState() != catalog.PlayerStatePlaying || m.PlayerLogin() != "twitchone" {
 		t.Errorf("playback touched: stopped=%d started=%v state=%q", pb.stopped, pb.started, m.PlayerState())
 	}
 	if sel := m.SelectedChannel(); sel == nil || sel.Login != "twitchone" {
@@ -389,7 +389,7 @@ func TestStatusBar_PlatformTokenTakesOnlyTheRoomLeft(t *testing.T) {
 		// While something plays, the focus hint and the volume come first.
 		m = pressP(t, m)
 		m = openFirst(t, m)
-		updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "twitchone", Volume: 100})
+		updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "twitchone", Volume: 100})
 		m = updated.(Model)
 		m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyDown})
 		m = pressP(t, m)
@@ -544,7 +544,7 @@ func TestBlockedCatalog_ThePlayerKeepsTheBar(t *testing.T) {
 	m = drainAll(t, m, cmd)
 	m, cmd = pressKey(m, tea.KeyMsg{Type: tea.KeyEnter})
 	m = drainAll(t, m, cmd)
-	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "twitchone", Volume: 100})
+	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "twitchone", Volume: 100})
 	m = updated.(Model)
 	// Past the one-time notice about the mpv window.
 	m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyDown})

@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // helperTermParentStubbornChild plays the parent (streamlink) that exits on the
@@ -126,7 +128,7 @@ func TestStopKillsDescendantIgnoringTERMAfterParentExits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateStarting, 3*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, 3*time.Second)
 	childPid := waitPidFile(t, pidFile, 5*time.Second)
 	t.Cleanup(func() { killPid(childPid) })
 
@@ -164,7 +166,7 @@ func TestManagerRegistryRecordLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	matches, _ := filepath.Glob(filepath.Join(regDir, recordPrefix+"*"+recordSuffix))
 	if len(matches) != 1 {

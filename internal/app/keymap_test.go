@@ -2,12 +2,13 @@ package app
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/config"
-	"github.com/pedrosatin/ttv-tui/internal/i18n"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/config"
+	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
 func TestKeymapMigrationOnce(t *testing.T) {

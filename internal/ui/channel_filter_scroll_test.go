@@ -2,10 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -118,7 +119,7 @@ func TestChannelFilterMenuAudienceReachableWith30Languages(t *testing.T) {
 		return nil
 	}
 
-	for m.list.prefs.menuItems[m.list.prefs.menuIndex].Kind != filterMenuAudience {
+	for _, ok := m.list.prefs.menuItems[m.list.prefs.menuIndex].(filterMenuAudience); !ok; _, ok = m.list.prefs.menuItems[m.list.prefs.menuIndex].(filterMenuAudience) {
 		m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
 	}
 	view := ansi.Strip(m.View())

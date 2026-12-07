@@ -6,6 +6,8 @@ package ui
 import (
 	"slices"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // scenarioPlaying abre o primeiro canal da primeira categoria, com o vídeo
@@ -14,7 +16,7 @@ func scenarioPlaying(t *testing.T, width, height int) (Model, *scenarioWorld) {
 	t.Helper()
 	m, w := newScenarioClassic(t, width, height)
 	m = play(t, m, "enter enter")
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 50})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 50})
 	m = chatLines(t, m, [2]string{"Fulano", "salve, chat"})
 	if m.LayoutMode() != LayoutSplit || !m.chatColumnVisible() {
 		t.Fatalf("preparação: layout %q, chat visível %v; quer split com chat", m.LayoutMode(), m.chatColumnVisible())

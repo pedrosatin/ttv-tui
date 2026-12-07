@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/pedrosatin/ttv-tui/internal/fixture"
 	"github.com/pedrosatin/ttv-tui/internal/ui"
 )
@@ -30,7 +32,7 @@ func TestJanelaPreviaSemPrincipal(t *testing.T) {
 	// 1. Espaço abre a prévia ocupando o painel de vídeo inteiro.
 	w.press("Space")
 	w.waitState("a prévia tocando FixtureUm", 15*time.Second, func(s ui.StateReport) bool {
-		return s.Preview == string(ui.PreviewStatePlaying) && s.Player == string(ui.PlayerStateNone)
+		return s.Preview == string(ui.PreviewStatePlaying) && s.Player == string(catalog.PlayerStateNone)
 	})
 	st := w.waitFirstFrame()
 	w.waitVideoFrames(3)
@@ -115,7 +117,7 @@ func TestJanelaPreviaSemPrincipal(t *testing.T) {
 	w.press("Return")
 	w.waitState("a prévia fechada e a principal tocando", 15*time.Second, func(s ui.StateReport) bool {
 		return s.Preview == string(ui.PreviewStateClosed) &&
-			s.Player == string(ui.PlayerStatePlaying) &&
+			s.Player == string(catalog.PlayerStatePlaying) &&
 			s.ChatChannel == "fixture_um"
 	})
 	w.waitFirstFrame()
@@ -192,7 +194,7 @@ func TestJanelaPreviaSobrePrincipal(t *testing.T) {
 	})
 	w.press("Space")
 	w.waitState("prévia tocando com principal ativa", 15*time.Second, func(s ui.StateReport) bool {
-		return s.Preview == string(ui.PreviewStatePlaying) && s.Player == string(ui.PlayerStatePlaying)
+		return s.Preview == string(ui.PreviewStatePlaying) && s.Player == string(catalog.PlayerStatePlaying)
 	})
 	w.waitVideoFrames(3)
 
@@ -324,7 +326,7 @@ func TestJanelaPreviaSobrePrincipal(t *testing.T) {
 
 	w.press("Escape")
 	w.waitState("prévia fechada, principal tocando", 10*time.Second, func(s ui.StateReport) bool {
-		return s.Preview == string(ui.PreviewStateClosed) && s.Player == string(ui.PlayerStatePlaying)
+		return s.Preview == string(ui.PreviewStateClosed) && s.Player == string(catalog.PlayerStatePlaying)
 	})
 	expect(t, func() error {
 		cur, err := w.state()

@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/pedrosatin/ttv-tui/internal/termtext"
 )
 
@@ -85,7 +87,7 @@ type Session struct {
 	cancel context.CancelFunc
 
 	mu       sync.Mutex
-	state    State
+	state    catalog.PlayerState
 	lastLine string
 	// streams are the qualities streamlink offered for the target and stream
 	// the one it opened, read from its info lines (see streams.go).
@@ -96,8 +98,8 @@ type Session struct {
 	// failHint is a fallback class set by the supervisor (e.g. the IPC socket
 	// deadline) when no line explains the failure.
 	failLine  string
-	failClass Failure
-	failHint  Failure
+	failClass catalog.PlayerFailure
+	failHint  catalog.PlayerFailure
 	// traceback é verdadeiro depois da primeira linha "Traceback (most recent
 	// call last):": a partir dela, um nome de exceção sozinho na linha conta.
 	traceback bool
@@ -106,7 +108,7 @@ type Session struct {
 	// show once it ends (starting/playing/paused as observed meanwhile).
 	adHold          bool
 	breakAt         time.Time
-	resumeTo        State
+	resumeTo        catalog.PlayerState
 	stopped         bool
 	paused          bool
 	desiredPaused   bool
@@ -191,7 +193,7 @@ func startSession(cfg sessionConfig) (*Session, error) {
 		dir:      dir,
 		endpoint: endpoint,
 		cancel:   cancel,
-		state:    StateStarting,
+		state:    catalog.PlayerStateStarting,
 		volume:   cfg.Volume,
 		muted:    cfg.Muted,
 		waitDone: make(chan struct{}),
@@ -233,7 +235,7 @@ func startSession(cfg sessionConfig) (*Session, error) {
 
 	s.emit(Event{
 		Generation: cfg.Generation,
-		State:      StateStarting,
+		State:      catalog.PlayerStateStarting,
 		Target:     cfg.Target,
 		Login:      cfg.Target.Identity(),
 		Volume:     s.volume,
@@ -265,7 +267,7 @@ func startSession(cfg sessionConfig) (*Session, error) {
 	if s.group.containmentDegraded() {
 		emit := s.cfg.Emit
 		s.cfg.Emit = func(ev Event) { ev.ContainmentDegraded = true; emit(ev) }
-		s.emit(Event{Generation: cfg.Generation, State: StateStarting, Target: cfg.Target, Login: cfg.Target.Identity(), Volume: s.volume, Muted: s.muted})
+		s.emit(Event{Generation: cfg.Generation, State: catalog.PlayerStateStarting, Target: cfg.Target, Login: cfg.Target.Identity(), Volume: s.volume, Muted: s.muted})
 	}
 
 	if cfg.RegistryDir != "" {
@@ -306,7 +308,7 @@ func (s *Session) Stop() {
 		return
 	}
 	s.stopped = true
-	intentional := s.state != StateError && s.state != StateEnded
+	intentional := s.state != catalog.PlayerStateError && s.state != catalog.PlayerStateEnded
 	s.mu.Unlock()
 
 	s.cancel()
@@ -320,9 +322,9 @@ func (s *Session) Stop() {
 	s.group.release()
 
 	if !gone {
-		s.transition(StateError, "", s.survivorLine())
+		s.transition(catalog.PlayerStateError, "", s.survivorLine())
 	} else if intentional {
-		s.transition(StateEnded, EndReasonStopped, "")
+		s.transition(catalog.PlayerStateEnded, EndReasonStopped, "")
 	}
 }
 
@@ -384,18 +386,18 @@ func (s *Session) waitProcess() {
 	s.drainReaders(readerDrainWait)
 
 	s.mu.Lock()
-	already := s.state == StateEnded || s.state == StateError || s.stopped
+	already := s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError || s.stopped
 	last := s.lastLine
-	classified := s.failClass != FailureNone
+	classified := s.failClass != catalog.PlayerFailureNone
 	var exitErr *exec.ExitError
-	if !already && !classified && s.failHint == FailureNone && s.state == StateStarting && errors.As(err, &exitErr) {
+	if !already && !classified && s.failHint == catalog.PlayerFailureNone && s.state == catalog.PlayerStateStarting && errors.As(err, &exitErr) {
 		// Exiting with an error status before any stream reached the player,
 		// and no output that explains it as the channel, the network or a
 		// known build defect (checked on the last line when the failure is
 		// classified). A pasted link's server can provoke this on purpose; the
 		// managed-update trial only blames the build after two distinct
 		// channels (ADR 0014).
-		s.failHint = FailureUnrecognizedExit
+		s.failHint = catalog.PlayerFailureUnrecognizedExit
 	}
 	s.mu.Unlock()
 	if already {
@@ -405,15 +407,15 @@ func (s *Session) waitProcess() {
 	if classified {
 		// streamlink printed a recognized error line; some of them (offline)
 		// can come with exit status 0, which is still a failure to the user.
-		s.transition(StateError, "", "")
+		s.transition(catalog.PlayerStateError, "", "")
 	} else if err != nil {
 		msg := last
 		if msg == "" {
 			msg = err.Error()
 		}
-		s.transition(StateError, "", msg)
+		s.transition(catalog.PlayerStateError, "", msg)
 	} else {
-		s.transition(StateEnded, EndReasonStreamlinkExit, last)
+		s.transition(catalog.PlayerStateEnded, EndReasonStreamlinkExit, last)
 	}
 	s.cleanupFiles()
 }
@@ -498,7 +500,7 @@ func (s *Session) handleLine(line string) {
 	if hasOpening {
 		s.stream = opening
 	}
-	f := FailureNone
+	f := catalog.PlayerFailureNone
 	if strings.Contains(strings.ToLower(line), "error") {
 		f = classifyLine(maskTarget(line, s.cfg.Target), s.traceback)
 	}
@@ -509,7 +511,7 @@ func (s *Session) handleLine(line string) {
 	// A primeira classe fica, salvo quando uma linha posterior prova que a
 	// reprodução não pode começar (canal offline, sem plugin, ferramenta
 	// ausente): essa causa verificável vale mais que uma anterior mais fraca.
-	if f != FailureNone && (s.failClass == FailureNone || isFatalLine(f) && !isFatalLine(s.failClass)) {
+	if f != catalog.PlayerFailureNone && (s.failClass == catalog.PlayerFailureNone || isFatalLine(f) && !isFatalLine(s.failClass)) {
 		s.failLine = line
 		s.failClass = f
 	}
@@ -531,6 +533,7 @@ func (s *Session) handleLine(line string) {
 			// instead of waiting for BreakMaxHold.
 			s.note("player: unrecognized streamlink ad-hold line: " + line)
 			s.endAdHold()
+		case adSignalNone:
 		}
 	}
 }
@@ -550,13 +553,13 @@ func (s *Session) superviseIPC(ctx context.Context) {
 			last = "mpv did not open its control channel"
 		} else {
 			last = s.lastLine
-			s.failHint = FailureTimeout
+			s.failHint = catalog.PlayerFailureTimeout
 		}
 		s.mu.Unlock()
 		if last == "" {
 			last = "mpv IPC socket did not appear"
 		}
-		s.transition(StateError, "", last)
+		s.transition(catalog.PlayerStateError, "", last)
 		s.cancel()
 		s.terminateProcessGroup()
 		return
@@ -613,9 +616,9 @@ func (s *Session) handleIPCMessage(msg ipcMessage) {
 		paused := s.paused
 		s.mu.Unlock()
 		if paused {
-			s.transition(StatePaused, "", "")
+			s.transition(catalog.PlayerStatePaused, "", "")
 		} else {
-			s.transition(StatePlaying, "", "")
+			s.transition(catalog.PlayerStatePlaying, "", "")
 		}
 	}
 	if msg.Event == "property-change" {
@@ -674,6 +677,7 @@ func (s *Session) showControlOSD(kind pendingKind) {
 		text = pauseText
 	case pendingMute:
 		text = muteText
+	case pendingVolume:
 	}
 	s.cmdMu.Lock()
 	defer s.cmdMu.Unlock()
@@ -685,7 +689,7 @@ func (s *Session) showControlOSD(kind pendingKind) {
 
 func (s *Session) applyPauseObservation(paused bool) {
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		s.mu.Unlock()
 		return
 	}
@@ -695,16 +699,16 @@ func (s *Session) applyPauseObservation(paused bool) {
 	s.mu.Unlock()
 
 	switch {
-	case paused && (st == StatePlaying || st == StatePaused || st == StateBreak):
-		s.transition(StatePaused, "", "")
-	case !paused && st == StatePaused:
-		s.transition(StatePlaying, "", "")
+	case paused && (st == catalog.PlayerStatePlaying || st == catalog.PlayerStatePaused || st == catalog.PlayerStateBreak):
+		s.transition(catalog.PlayerStatePaused, "", "")
+	case !paused && st == catalog.PlayerStatePaused:
+		s.transition(catalog.PlayerStatePlaying, "", "")
 	}
 }
 
 func (s *Session) applyPauseFromCommand(paused bool) {
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		s.mu.Unlock()
 		return
 	}
@@ -716,18 +720,18 @@ func (s *Session) applyPauseFromCommand(paused bool) {
 	s.mu.Unlock()
 
 	if paused {
-		if st == StatePlaying || st == StatePaused || st == StateBreak || st == StateStarting {
+		if st == catalog.PlayerStatePlaying || st == catalog.PlayerStatePaused || st == catalog.PlayerStateBreak || st == catalog.PlayerStateStarting {
 			// Only leave starting via explicit playing confirmation; still record pause.
-			if st == StateStarting {
+			if st == catalog.PlayerStateStarting {
 				s.emitStatus()
 				return
 			}
-			s.transition(StatePaused, "", "")
+			s.transition(catalog.PlayerStatePaused, "", "")
 		}
 		return
 	}
-	if st == StatePaused {
-		s.transition(StatePlaying, "", "")
+	if st == catalog.PlayerStatePaused {
+		s.transition(catalog.PlayerStatePlaying, "", "")
 		return
 	}
 	s.emitStatus()
@@ -736,7 +740,7 @@ func (s *Session) applyPauseFromCommand(paused bool) {
 func (s *Session) applyVolumeObservation(vol int) {
 	vol = clampVolume(vol)
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		s.mu.Unlock()
 		return
 	}
@@ -752,7 +756,7 @@ func (s *Session) applyVolumeObservation(vol int) {
 func (s *Session) applyVolumeFromCommand(vol int) {
 	vol = clampVolume(vol)
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		s.mu.Unlock()
 		return
 	}
@@ -764,7 +768,7 @@ func (s *Session) applyVolumeFromCommand(vol int) {
 // applyMuteObservation records mpv's mute, observed or confirmed by a command.
 func (s *Session) applyMuteObservation(muted bool) {
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		s.mu.Unlock()
 		return
 	}
@@ -800,7 +804,7 @@ func (s *Session) emitStatusLocked() {
 		Streams:    slices.Clone(s.streams),
 		Stream:     s.stream,
 	}
-	if s.state == StateBreak && s.adHold {
+	if s.state == catalog.PlayerStateBreak && s.adHold {
 		ev.BreakElapsed = time.Since(s.breakAt)
 	}
 	s.cfg.Emit(ev)
@@ -832,7 +836,7 @@ func (s *Session) applyPlaybackBaseline() {
 
 func (s *Session) togglePause() error {
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		s.mu.Unlock()
 		return fmt.Errorf("player: session not controllable")
 	}
@@ -869,7 +873,7 @@ func (s *Session) togglePause() error {
 // done, so two quick presses end where they started.
 func (s *Session) toggleMute() error {
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		s.mu.Unlock()
 		return fmt.Errorf("player: session not controllable")
 	}
@@ -890,7 +894,7 @@ var errSessionNotControllable = errors.New("player: session not controllable")
 // confirmed before it went away.
 func (s *Session) setMute(muted bool) error {
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		s.wantMuted, s.hasWantMuted = muted, true
 		s.wantMutedSeq++
 		s.mu.Unlock()
@@ -937,7 +941,7 @@ func (s *Session) setMuteLocked(want bool) error {
 
 func (s *Session) adjustVolume(delta int) error {
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		s.mu.Unlock()
 		return fmt.Errorf("player: session not controllable")
 	}
@@ -953,7 +957,7 @@ func (s *Session) setVolume(v int) error {
 func (s *Session) setVolumeWithOSD(v int, osd bool) error {
 	v = clampVolume(v)
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		s.mu.Unlock()
 		return fmt.Errorf("player: session not controllable")
 	}
@@ -991,7 +995,7 @@ func (s *Session) sendCommand(cmd []any, pending pendingCommand) error {
 
 func (s *Session) handleIPCReadDone(err error) {
 	s.mu.Lock()
-	already := s.state == StateEnded || s.state == StateError || s.stopped
+	already := s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError || s.stopped
 	s.mu.Unlock()
 	if already {
 		return
@@ -1009,10 +1013,10 @@ func (s *Session) handleIPCReadDone(err error) {
 	if isIPCPeerGone(err) {
 		if procAlive {
 			// Parent still running but IPC closed → treat as mpv death with socket path open.
-			s.transition(StateEnded, EndReasonMPVDead, "")
+			s.transition(catalog.PlayerStateEnded, EndReasonMPVDead, "")
 			return
 		}
-		s.transition(StateEnded, EndReasonSocketEOF, "")
+		s.transition(catalog.PlayerStateEnded, EndReasonSocketEOF, "")
 		return
 	}
 	s.mu.Lock()
@@ -1021,7 +1025,7 @@ func (s *Session) handleIPCReadDone(err error) {
 	if last == "" {
 		last = err.Error()
 	}
-	s.transition(StateError, "", last)
+	s.transition(catalog.PlayerStateError, "", last)
 }
 
 // breakTick is how often an active hold refreshes its elapsed counter and
@@ -1061,7 +1065,7 @@ func (s *Session) superviseBreak(ctx context.Context) {
 			lastSec = -1
 			continue
 		}
-		if st != StateBreak {
+		if st != catalog.PlayerStateBreak {
 			continue
 		}
 		if sec := int(elapsed / time.Second); sec != lastSec {
@@ -1075,18 +1079,18 @@ func (s *Session) superviseBreak(ctx context.Context) {
 // paused; the interval shows if playback is unpaused before the hold ends.
 func (s *Session) startAdHold() {
 	s.mu.Lock()
-	if s.stopped || s.state == StateEnded || s.state == StateError || s.adHold {
+	if s.stopped || s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError || s.adHold {
 		s.mu.Unlock()
 		return
 	}
 	s.adHold = true
 	s.breakAt = time.Now()
 	s.resumeTo = s.state
-	if s.state == StatePaused {
+	if s.state == catalog.PlayerStatePaused {
 		s.mu.Unlock()
 		return
 	}
-	s.state = StateBreak
+	s.state = catalog.PlayerStateBreak
 	s.emitStatusLocked()
 	s.mu.Unlock()
 }
@@ -1102,44 +1106,44 @@ func (s *Session) endAdHold() {
 	s.adHold = false
 	s.breakAt = time.Time{}
 	target := s.resumeTo
-	inBreak := s.state == StateBreak
+	inBreak := s.state == catalog.PlayerStateBreak
 	s.mu.Unlock()
 	if !inBreak {
 		return
 	}
-	if target == "" || target == StateBreak {
-		target = StatePlaying
+	if target == "" || target == catalog.PlayerStateBreak {
+		target = catalog.PlayerStatePlaying
 	}
 	s.transition(target, "", "")
 }
 
-func (s *Session) transition(state State, reason EndReason, lastLine string) {
+func (s *Session) transition(state catalog.PlayerState, reason EndReason, lastLine string) {
 	s.mu.Lock()
-	if s.stopped && state != StateEnded && state != StateError {
+	if s.stopped && state != catalog.PlayerStateEnded && state != catalog.PlayerStateError {
 		s.mu.Unlock()
 		return
 	}
-	if s.state == StateEnded || s.state == StateError {
+	if s.state == catalog.PlayerStateEnded || s.state == catalog.PlayerStateError {
 		// Keep first terminal state.
 		s.mu.Unlock()
 		return
 	}
-	if state == StatePaused {
+	if state == catalog.PlayerStatePaused {
 		s.paused = true
 	}
-	if state == StatePlaying {
+	if state == catalog.PlayerStatePlaying {
 		s.paused = false
 	}
 	switch {
-	case state == StateEnded || state == StateError:
+	case state == catalog.PlayerStateEnded || state == catalog.PlayerStateError:
 		s.adHold = false
 		s.breakAt = time.Time{}
-	case s.adHold && (state == StatePlaying || state == StateStarting):
+	case s.adHold && (state == catalog.PlayerStatePlaying || state == catalog.PlayerStateStarting):
 		// The hold is still active: remember where to go when it ends.
 		s.resumeTo = state
-		state = StateBreak
-	case s.adHold && state == StatePaused:
-		s.resumeTo = StatePaused
+		state = catalog.PlayerStateBreak
+	case s.adHold && state == catalog.PlayerStatePaused:
+		s.resumeTo = catalog.PlayerStatePaused
 	}
 	s.state = state
 	if lastLine != "" {
@@ -1155,8 +1159,8 @@ func (s *Session) transition(state State, reason EndReason, lastLine string) {
 		Volume:     s.volume,
 		Muted:      s.muted,
 	}
-	if state == StateError {
-		if s.failClass != FailureNone {
+	if state == catalog.PlayerStateError {
+		if s.failClass != catalog.PlayerFailureNone {
 			// The recognized error line is the detail, not whatever streamlink
 			// printed after it.
 			ev.Failure = s.failClass
@@ -1166,7 +1170,7 @@ func (s *Session) transition(state State, reason EndReason, lastLine string) {
 			ev.Failure = classifyTerminal(s.lastLine, s.cfg.Target, s.failHint)
 		}
 	}
-	if state == StateBreak && s.adHold {
+	if state == catalog.PlayerStateBreak && s.adHold {
 		ev.BreakElapsed = time.Since(s.breakAt)
 	}
 	// Under s.mu: events leave in the order of the changes they report.
@@ -1185,7 +1189,7 @@ func (s *Session) failFast() {
 	if skip {
 		return
 	}
-	s.transition(StateError, "", "")
+	s.transition(catalog.PlayerStateError, "", "")
 	s.cancel()
 	s.terminateProcessGroup()
 }

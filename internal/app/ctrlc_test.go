@@ -4,13 +4,14 @@ package app
 
 import (
 	"context"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // oneChannelSource offers a single category with a single live channel.

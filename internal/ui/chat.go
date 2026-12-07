@@ -12,30 +12,6 @@ import (
 	"github.com/pedrosatin/ttv-tui/internal/platform"
 )
 
-// ChatState describes the UI-facing state of the active chat session.
-type ChatState string
-
-const (
-	ChatStateNone         ChatState = ""
-	ChatStateDisconnected ChatState = ChatState(catalog.ChatStateDisconnected)
-	ChatStateConnecting   ChatState = ChatState(catalog.ChatStateConnecting)
-	ChatStateConnected    ChatState = ChatState(catalog.ChatStateConnected)
-	ChatStateReconnecting ChatState = ChatState(catalog.ChatStateReconnecting)
-	ChatStateError        ChatState = ChatState(catalog.ChatStateError)
-)
-
-// ChatMessage is the UI-facing alias for catalog.ChatMessage.
-type ChatMessage = catalog.ChatMessage
-
-// ChatRoomState is the UI-facing alias for catalog.ChatRoomState.
-type ChatRoomState = catalog.ChatRoomState
-
-// ChatSendRequest is the UI-facing alias for catalog.ChatSendRequest.
-type ChatSendRequest = catalog.ChatSendRequest
-
-// ChatSendStatusUpdate is the UI-facing alias for catalog.ChatSendStatusUpdate.
-type ChatSendStatusUpdate = catalog.ChatSendStatusUpdate
-
 // ChatEventMsg is delivered by the injected Chat bridge whenever the chat
 // session changes state, updates ROOMSTATE, updates outbound message status,
 // or flushes a batch of messages.
@@ -49,11 +25,11 @@ type ChatEventMsg struct {
 	Platform    string
 	Channel     string
 	ChannelName string
-	State       ChatState
+	State       catalog.ChatState
 	Anonymous   bool
-	Messages    []ChatMessage
-	SendUpdates []ChatSendStatusUpdate
-	RoomState   *ChatRoomState
+	Messages    []catalog.ChatMessage
+	SendUpdates []catalog.ChatSendStatusUpdate
+	RoomState   *catalog.ChatRoomState
 	ClearChat   bool
 	ClearUser   string
 	ClearMsgID  string
@@ -85,7 +61,7 @@ type Chat interface {
 // with rate limiting and authentication status inspection. HasToken and
 // Username describe the chat of the channel joined last.
 type ChatSender interface {
-	Send(req ChatSendRequest) tea.Cmd
+	Send(req catalog.ChatSendRequest) tea.Cmd
 	HasToken() bool
 	Username() string
 }
@@ -105,7 +81,7 @@ type chatPanel struct {
 	buf       *catalog.ChatBuffer
 	gen       uint64
 	switching bool
-	state     ChatState
+	state     catalog.ChatState
 	// platform and channel name the room: channel alone is ambiguous, since
 	// twitch:foo and kick:foo are different rooms. channelName carries an
 	// optional display name (e.g. YouTube channel Author) for opaque IDs.
@@ -114,7 +90,7 @@ type chatPanel struct {
 	channelName string
 	anonymous   bool
 	username    string
-	roomState   ChatRoomState
+	roomState   catalog.ChatRoomState
 	errText     string
 	sendWarning string
 	// gapPending asks for the reconnect line once the new session is up.
@@ -137,7 +113,7 @@ type chatPanel struct {
 func newChatPanel() chatPanel {
 	return chatPanel{
 		buf: catalog.NewChatBuffer(catalog.DefaultChatMaxLines, catalog.DefaultChatMaxBytes),
-		roomState: ChatRoomState{
+		roomState: catalog.ChatRoomState{
 			FollowersOnly: -1,
 		},
 		followLive: true,
@@ -159,7 +135,7 @@ func (m *Model) setChatUnsupported(ch catalog.Channel) {
 	m.chat.panel.unsupported = true
 	m.chat.panel.hasChat = false
 	m.chat.panel.caps = catalog.ChatCapabilities{}
-	m.chat.panel.state = ChatStateDisconnected
+	m.chat.panel.state = catalog.ChatStateDisconnected
 	m.chat.panel.errText = ""
 	m.chat.panel.sendWarning = ""
 	m.chat.panel.switching = false
@@ -389,13 +365,13 @@ func (m *Model) startChatChannel(ch catalog.Channel) tea.Cmd {
 			m.chat.panel.caps = caps
 		}
 	}
-	m.chat.panel.state = ChatStateConnecting
+	m.chat.panel.state = catalog.ChatStateConnecting
 	m.chat.panel.errText = ""
 	warn := ""
 	if hadPending {
 		warn = m.t("chat.warn.channel_switched")
 	}
-	m.chat.panel.roomState = ChatRoomState{FollowersOnly: -1}
+	m.chat.panel.roomState = catalog.ChatRoomState{FollowersOnly: -1}
 	m.chat.panel.switching = true
 	m.chat.panel.gapPending = false
 	m.resetChatScroll()
@@ -456,7 +432,7 @@ func (m Model) submitComposeMessage() (tea.Model, tea.Cmd) {
 	m.chat.composeDraft = ""
 	m.chat.panel.sendWarning = ""
 	beforeLen := m.chat.panel.buf.Len()
-	appended := m.chat.panel.buf.Append(ChatMessage{
+	appended := m.chat.panel.buf.Append(catalog.ChatMessage{
 		Generation:  m.chat.panel.gen,
 		Kind:        catalog.ChatMessageChat,
 		ReceivedAt:  m.chat.now(),
@@ -469,7 +445,7 @@ func (m Model) submitComposeMessage() (tea.Model, tea.Cmd) {
 	})
 	m.noteChatAppend(beforeLen, appended)
 
-	req := ChatSendRequest{
+	req := catalog.ChatSendRequest{
 		Generation: m.chat.panel.gen,
 		Channel:    m.chat.panel.channel,
 		Nonce:      nonce,
@@ -526,13 +502,13 @@ func (m Model) handleChatEvent(msg ChatEventMsg) (tea.Model, tea.Cmd) {
 	if name := chatDisplayChannelName(m.chat.panel.platform, m.chat.panel.channel, msg.ChannelName); name != "" {
 		m.chat.panel.channelName = name
 	}
-	if msg.State != ChatStateNone {
+	if msg.State != catalog.ChatStateNone {
 		m.chat.panel.state = msg.State
 	}
-	if msg.State == ChatStateReconnecting && m.chat.panel.buf.Len() > 0 {
+	if msg.State == catalog.ChatStateReconnecting && m.chat.panel.buf.Len() > 0 {
 		m.chat.panel.gapPending = true
 	}
-	if msg.State == ChatStateConnected && m.chat.panel.gapPending {
+	if msg.State == catalog.ChatStateConnected && m.chat.panel.gapPending {
 		m.markReconnectGap()
 	}
 	if msg.Anonymous {
@@ -546,7 +522,7 @@ func (m Model) handleChatEvent(msg ChatEventMsg) (tea.Model, tea.Cmd) {
 		m.chat.panel.errText = reason
 	} else if msg.ErrText != "" {
 		m.chat.panel.errText = msg.ErrText
-	} else if msg.State == ChatStateConnected {
+	} else if msg.State == catalog.ChatStateConnected {
 		m.chat.panel.errText = ""
 	}
 	if msg.RoomState != nil {
@@ -615,7 +591,7 @@ func (m *Model) markReconnectGap() {
 	if len(msgs) == 0 || msgs[len(msgs)-1].MsgID == systemMsgIDReconnect {
 		return
 	}
-	appended := m.chat.panel.buf.Append(ChatMessage{
+	appended := m.chat.panel.buf.Append(catalog.ChatMessage{
 		Generation: m.chat.panel.gen,
 		Kind:       catalog.ChatMessageSystem,
 		MsgID:      systemMsgIDReconnect,
@@ -628,7 +604,7 @@ func (m *Model) markReconnectGap() {
 // is content and stays verbatim; the catalog only fills in when it is empty,
 // which is the normal case for announcements. The text the user typed follows
 // either way. Twitch sentences end in punctuation, so they get a dash, not ": ".
-func (m Model) userNoticeMessage(item ChatMessage) ChatMessage {
+func (m Model) userNoticeMessage(item catalog.ChatMessage) catalog.ChatMessage {
 	gen := item.Generation
 	if gen == 0 {
 		gen = m.chat.panel.gen
@@ -649,7 +625,7 @@ func (m Model) userNoticeMessage(item ChatMessage) ChatMessage {
 	case text != "":
 		tbody += " — " + text
 	}
-	return ChatMessage{
+	return catalog.ChatMessage{
 		Generation:      gen,
 		Kind:            catalog.ChatMessageSystem,
 		ID:              item.ID,
@@ -677,7 +653,7 @@ func noticeAuthor(displayName, login string) string {
 	return "?"
 }
 
-func (m Model) userNoticeFallback(item ChatMessage) string {
+func (m Model) userNoticeFallback(item catalog.ChatMessage) string {
 	name := noticeAuthor(item.DisplayName, item.User)
 	switch catalog.ClassifyUserNotice(item.MsgID) {
 	case catalog.UserNoticeSub:
@@ -696,6 +672,7 @@ func (m Model) userNoticeFallback(item ChatMessage) string {
 		return fmt.Sprintf(m.t("chat.usernotice.raid"), name)
 	case catalog.UserNoticeAnnouncement:
 		return fmt.Sprintf(m.t("chat.usernotice.announcement"), name)
+	case catalog.UserNoticeOther:
 	}
 	if id := strings.TrimSpace(item.MsgID); id != "" {
 		return fmt.Sprintf(m.t("chat.usernotice.event_id"), id)
@@ -703,7 +680,7 @@ func (m Model) userNoticeFallback(item ChatMessage) string {
 	return m.t("chat.usernotice.event")
 }
 
-func (m Model) moderationClearChatMessage(msg ChatEventMsg) ChatMessage {
+func (m Model) moderationClearChatMessage(msg ChatEventMsg) catalog.ChatMessage {
 	gen := msg.Generation
 	if gen == 0 {
 		gen = m.chat.panel.gen
@@ -718,7 +695,7 @@ func (m Model) moderationClearChatMessage(msg ChatEventMsg) ChatMessage {
 	default:
 		body = fmt.Sprintf(m.t("chat.mod.ban"), user)
 	}
-	return ChatMessage{
+	return catalog.ChatMessage{
 		Generation: gen,
 		Kind:       catalog.ChatMessageSystem,
 		MsgID:      systemMsgIDModeration,
@@ -726,7 +703,7 @@ func (m Model) moderationClearChatMessage(msg ChatEventMsg) ChatMessage {
 	}
 }
 
-func (m Model) moderationClearMsgMessage(msg ChatEventMsg) ChatMessage {
+func (m Model) moderationClearMsgMessage(msg ChatEventMsg) catalog.ChatMessage {
 	gen := msg.Generation
 	if gen == 0 {
 		gen = m.chat.panel.gen
@@ -738,7 +715,7 @@ func (m Model) moderationClearMsgMessage(msg ChatEventMsg) ChatMessage {
 	} else {
 		body = fmt.Sprintf(m.t("chat.mod.msg_deleted"), user)
 	}
-	return ChatMessage{
+	return catalog.ChatMessage{
 		Generation: gen,
 		Kind:       catalog.ChatMessageSystem,
 		MsgID:      systemMsgIDModeration,
@@ -769,7 +746,7 @@ func (m Model) formatBanDuration(secs int) string {
 	return fmt.Sprintf(m.t("chat.mod.dur_h_m"), hours, mins)
 }
 
-func (m *Model) applySendUpdate(upd ChatSendStatusUpdate) tea.Cmd {
+func (m *Model) applySendUpdate(upd catalog.ChatSendStatusUpdate) tea.Cmd {
 	if upd.Generation == 0 {
 		upd.Generation = m.chat.panel.gen
 	}
@@ -788,17 +765,19 @@ func (m *Model) applySendUpdate(upd ChatSendStatusUpdate) tea.Cmd {
 			return m.setSendWarning(m.t("chat.warn.channel_switched"))
 		case catalog.ChatRejectReconnected:
 			return m.setSendWarning(m.t("chat.warn.reconnected"))
+		case catalog.ChatRejectNone, catalog.ChatRejectSlowMode, catalog.ChatRejectFollowersOnly, catalog.ChatRejectSubsOnly, catalog.ChatRejectEmoteOnly, catalog.ChatRejectR9K, catalog.ChatRejectUnauthenticated, catalog.ChatRejectBanned, catalog.ChatRejectOther:
 		}
 	case catalog.ChatDeliveryRejected:
 		if upd.Reason == catalog.ChatRejectUnauthenticated {
 			return m.setSendWarning(m.t("chat.no_token"))
 		}
+	case catalog.ChatDeliveryNone, catalog.ChatDeliverySending, catalog.ChatDeliveryConfirmed:
 	}
 	return nil
 }
 
 // ChatState returns the current UI-facing chat connection state.
-func (m Model) ChatState() ChatState {
+func (m Model) ChatState() catalog.ChatState {
 	return m.chat.panel.state
 }
 
@@ -813,7 +792,7 @@ func (m Model) ChatGeneration() uint64 {
 }
 
 // ChatMessages returns a snapshot of the messages currently in the chat buffer.
-func (m Model) ChatMessages() []ChatMessage {
+func (m Model) ChatMessages() []catalog.ChatMessage {
 	if m.chat.panel.buf == nil {
 		return nil
 	}
@@ -832,7 +811,7 @@ func (m Model) ChatMessages() []ChatMessage {
 }
 
 // ChatRoomState returns the current ROOMSTATE flags for the active channel.
-func (m Model) ChatRoomState() ChatRoomState {
+func (m Model) ChatRoomState() catalog.ChatRoomState {
 	return m.chat.panel.roomState
 }
 

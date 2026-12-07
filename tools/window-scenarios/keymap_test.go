@@ -4,10 +4,11 @@ package windowscenarios
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/ui"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/ui"
 )
 
 func TestJanelaMapaLogico(t *testing.T) {

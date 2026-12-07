@@ -30,7 +30,7 @@ func TestCenarioSeletorRapidoAbreFiltraEEsc(t *testing.T) {
 			t.Fatalf("input = %q, quer gau", m.list.quickOpen.input)
 		}
 		items := m.quickOpenItems()
-		if len(items) == 0 || items[0].Channel == nil || items[0].Channel.Login != "gaules" {
+		if len(items) == 0 || channelOf(items[0]) == nil || channelOf(items[0]).Login != "gaules" {
 			t.Fatalf("filtro não destacou gaules: %+v", items)
 		}
 		m = play(t, m, "esc")
@@ -57,7 +57,7 @@ func TestCenarioSeletorRapidoAbreCanal(t *testing.T) {
 		if !slices.Equal(w.playback.started, []string{"gaules"}) {
 			t.Fatalf("player abriu %q, quer gaules", w.playback.started)
 		}
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 		return m
 	})
 }
@@ -67,7 +67,7 @@ func TestCenarioSeletorRapidoExecutaAcao(t *testing.T) {
 	eachSize(t, "seletor-rapido-executa-acao", func(t *testing.T, width, height int) Model {
 		m, w := newScenario(t, width, height)
 		m = play(t, m, "enter enter")
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 		m = play(t, m, "ctrl+k")
 		// "mudo" casa a descrição em pt-BR; as setas levam até a ação se outras
 		// linhas também casarem.
@@ -75,7 +75,7 @@ func TestCenarioSeletorRapidoExecutaAcao(t *testing.T) {
 		items := m.quickOpenItems()
 		idx := -1
 		for i, it := range items {
-			if it.Kind == quickAction && it.Action == actMute {
+			if actionOf(it) == actMute {
 				idx = i
 				break
 			}
@@ -93,7 +93,7 @@ func TestCenarioSeletorRapidoExecutaAcao(t *testing.T) {
 		if w.playback.muteToggles != 1 {
 			t.Fatalf("ação mudo pediu %d trocas, quer 1", w.playback.muteToggles)
 		}
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100, Muted: true})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100, Muted: true})
 		return m
 	})
 }
@@ -163,7 +163,7 @@ func TestSeletorRapidoOmiteAcaoDesligada(t *testing.T) {
 	m.keys = reg
 	m = play(t, m, "ctrl+k m u t e")
 	for _, it := range m.quickOpenItems() {
-		if it.Action == actMute {
+		if actionOf(it) == actMute {
 			t.Fatal("ação mudo desligada apareceu no seletor")
 		}
 	}
@@ -181,8 +181,8 @@ func TestCenarioSeletorRapidoAbertoComConsulta(t *testing.T) {
 		}
 		var hasChannel, hasCategory, hasAction bool
 		for _, it := range m.quickOpenItems() {
-			switch it.Kind {
-			case quickFavorite, quickRecent:
+			switch it.Target.(type) {
+			case quickChannel:
 				hasChannel = true
 			case quickCategory:
 				hasCategory = true

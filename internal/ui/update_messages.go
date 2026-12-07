@@ -216,9 +216,9 @@ func (m Model) applyChannelSelected(msg ChannelSelectedMsg) (tea.Model, tea.Cmd)
 		m.player.login = label
 		m.player.qualities, m.player.quality = nil, ""
 		m.player.qualityMenu = qualityMenuState{}
-		m.player.state = PlayerStateStarting
+		m.player.state = catalog.PlayerStateStarting
 		m.player.lastLine = ""
-		m.player.failure = PlayerFailureNone
+		m.player.failure = catalog.PlayerFailureNone
 		m.player.breakElapsed = 0
 		m.player.selection++
 		m.player.awaiting = m.player.selection
@@ -315,7 +315,7 @@ func (m Model) applyPlayerStatus(msg PlayerStatusMsg) (tea.Model, tea.Cmd) {
 		// The Stop reply was dropped with the switch; this Start may have
 		// attached after it ran.
 		m.player.stopAfterStart = false
-		msg.State, msg.Failure, msg.LastLine = PlayerStateEnded, PlayerFailureNone, ""
+		msg.State, msg.Failure, msg.LastLine = catalog.PlayerStateEnded, catalog.PlayerFailureNone, ""
 		stop = m.playback.Stop()
 	}
 	if !m.acceptPlayerStatus(msg) {
@@ -326,19 +326,19 @@ func (m Model) applyPlayerStatus(msg PlayerStatusMsg) (tea.Model, tea.Cmd) {
 	m.setPlayerFailure(msg)
 	m.player.breakElapsed = msg.BreakElapsed
 	m.warnPlayerDegraded(msg)
-	if msg.State == PlayerStatePlaying && !m.player.windowNotified && m.hosted.host == nil {
+	if msg.State == catalog.PlayerStatePlaying && !m.player.windowNotified && m.hosted.host == nil {
 		// mpv opens its own window; someone new to the app may not notice it.
 		m.player.windowNotified = true
 		m.player.windowNotice = true
 	}
-	if msg.Volume > 0 || msg.State == PlayerStatePlaying || msg.State == PlayerStatePaused || msg.State == PlayerStateBreak {
+	if msg.Volume > 0 || msg.State == catalog.PlayerStatePlaying || msg.State == catalog.PlayerStatePaused || msg.State == catalog.PlayerStateBreak {
 		m.player.volume = clampPlayerVolume(msg.Volume)
 	}
 	m.player.muted = msg.Muted
 	if len(msg.Qualities) > 0 {
 		m.player.qualities = msg.Qualities
 	}
-	if msg.State == PlayerStateEnded || msg.State == PlayerStateError {
+	if msg.State == catalog.PlayerStateEnded || msg.State == catalog.PlayerStateError {
 		// Nothing plays to switch any more; the menu would offer a dead stream.
 		m.player.qualityMenu = qualityMenuState{}
 	}
@@ -381,7 +381,7 @@ func (m *Model) setPlayerState(msg PlayerStatusMsg) {
 	if msg.Login != "" {
 		m.player.login = msg.Login
 	}
-	if msg.State == PlayerStateError {
+	if msg.State == catalog.PlayerStateError {
 		m.player.lastLine = msg.LastLine
 		m.player.infoLine = ""
 	} else {
@@ -394,17 +394,17 @@ func (m *Model) setPlayerState(msg PlayerStatusMsg) {
 }
 
 func (m *Model) setPlayerFailure(msg PlayerStatusMsg) {
-	if msg.State == PlayerStateError {
+	if msg.State == catalog.PlayerStateError {
 		m.player.failure = msg.Failure
 		m.player.downloadFailed = msg.DownloadFailed
 		// A classified offline failure is fresh evidence for this channel:
 		// the listing may still show stale viewers from before play.
-		if msg.Failure == PlayerFailureOffline || msg.Failure == PlayerFailureVOD {
+		if msg.Failure == catalog.PlayerFailureOffline || msg.Failure == catalog.PlayerFailureVOD {
 			m.markChannelOffline(m.player.login)
 			m.reconcileHighlight()
 		}
 	} else {
-		m.player.failure = PlayerFailureNone
+		m.player.failure = catalog.PlayerFailureNone
 		m.player.downloadFailed = false
 	}
 }

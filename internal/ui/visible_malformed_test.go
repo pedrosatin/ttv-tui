@@ -1,8 +1,9 @@
 package ui
 
 import (
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )

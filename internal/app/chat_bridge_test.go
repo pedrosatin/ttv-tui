@@ -287,7 +287,7 @@ func TestChatBridgeSendGoesToActiveChatWithItsGeneration(t *testing.T) {
 		t.Fatalf("rejoin gen %d, want above %d", g2, g1)
 	}
 
-	req := ui.ChatSendRequest{Generation: g2, Channel: "foo", Nonce: "n1", Body: "hi"}
+	req := catalog.ChatSendRequest{Generation: g2, Channel: "foo", Nonce: "n1", Body: "hi"}
 	ev := f.bridge.Send(req)().(ui.ChatEventMsg)
 	_, _, sent, _ := f.twitch.state()
 	if len(sent) != 1 || sent[0].Generation != 2 {
@@ -298,11 +298,11 @@ func TestChatBridgeSendGoesToActiveChatWithItsGeneration(t *testing.T) {
 	}
 
 	// A request of the first session is discarded without reaching any chat.
-	ev = f.bridge.Send(ui.ChatSendRequest{Generation: g1, Channel: "foo", Nonce: "n2", Body: "old"})().(ui.ChatEventMsg)
+	ev = f.bridge.Send(catalog.ChatSendRequest{Generation: g1, Channel: "foo", Nonce: "n2", Body: "old"})().(ui.ChatEventMsg)
 	if len(ev.SendUpdates) != 1 || ev.SendUpdates[0].Status != catalog.ChatDeliveryDiscarded || ev.SendUpdates[0].Reason != catalog.ChatRejectReconnected {
 		t.Fatalf("stale send = %+v, want discarded as reconnected", ev.SendUpdates)
 	}
-	ev = f.bridge.Send(ui.ChatSendRequest{Generation: g1, Channel: "other", Nonce: "n3", Body: "old"})().(ui.ChatEventMsg)
+	ev = f.bridge.Send(catalog.ChatSendRequest{Generation: g1, Channel: "other", Nonce: "n3", Body: "old"})().(ui.ChatEventMsg)
 	if ev.SendUpdates[0].Reason != catalog.ChatRejectChannelSwitched {
 		t.Fatalf("send for another room = %+v, want channel_switched", ev.SendUpdates)
 	}
@@ -326,7 +326,7 @@ func TestChatBridgeReconnectAndStopGoToActiveChat(t *testing.T) {
 	if _, _, _, stops := f.readOnly.state(); stops != 1 {
 		t.Fatalf("read-only chat stopped %d times, want 1", stops)
 	}
-	if stop.State != ui.ChatStateDisconnected || stop.Generation != g.Generation {
+	if stop.State != catalog.ChatStateDisconnected || stop.Generation != g.Generation {
 		t.Fatalf("Stop event = %+v", stop)
 	}
 	// After Stop nothing from the chat reaches the UI.

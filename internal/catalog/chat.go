@@ -103,6 +103,8 @@ var ReadOnlyChatCapabilities = ChatCapabilities{
 type ChatState string
 
 const (
+	// ChatStateNone means the event does not change the state.
+	ChatStateNone         ChatState = ""
 	ChatStateDisconnected ChatState = "desconectado"
 	ChatStateConnecting   ChatState = "conectando"
 	ChatStateConnected    ChatState = "conectado"

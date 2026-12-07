@@ -2,9 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"slices"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
@@ -117,7 +118,7 @@ func TestHighlightMovesToNeighborWhenOfflineChannelLeavesAudienceFilter(t *testi
 	m = updated.(Model)
 	m = drainCmd(t, m, cmd)
 
-	m = failWith(t, m, 1, PlayerFailureOffline, offlineLine)
+	m = failWith(t, m, 1, catalog.PlayerFailureOffline, offlineLine)
 
 	assertHighlightActs(t, m, "beta")
 }

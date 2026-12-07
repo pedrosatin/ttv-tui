@@ -1,6 +1,10 @@
 package ui
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+)
 
 func TestPreviewOverlayRectOppositeToOverlayChat(t *testing.T) {
 	base := HostPanel{Row: 1, Col: 44, Rows: 40, Cols: 100, Visible: true}
@@ -79,7 +83,7 @@ func TestHostedPanelPreviewRectRejectedOnNarrowOverlayWithoutList(t *testing.T) 
 		m := hostedModel(t, width, 30, true)
 		m.layout.showList = false
 		m.hosted.chatOverlay = true
-		m.player.state = PlayerStatePlaying
+		m.player.state = catalog.PlayerStatePlaying
 		m.preview.state = PreviewStatePlaying
 		panel := m.hostedPanel()
 		if panel.PreviewCols != 0 || panel.PreviewRows != 0 {
@@ -94,7 +98,7 @@ func TestHostedPanelPreviewRectRejectedOnNarrowOverlayWithoutList(t *testing.T) 
 func TestHostedPanelPublishesPreviewRectWithMainAndHelpKeepsIt(t *testing.T) {
 	m := hostedModel(t, 212, 49, true)
 	m.hosted.chatOverlay = true
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.player.login = "gaules"
 	m.preview.state = PreviewStatePlaying
 	m.preview.login = "alanzoka"
@@ -132,7 +136,7 @@ func TestHostedPanelPreviewRectWithSwappedOverlay(t *testing.T) {
 	m := hostedModel(t, 212, 49, true)
 	m.hosted.chatOverlay = true
 	m.hosted.panelsSwapped = true
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.preview.state = PreviewStatePlaying
 	panel := m.hostedPanel()
 	if !panel.OverlayLeft {
@@ -153,7 +157,7 @@ func TestHostedPanelPreviewRectWithSwappedOverlay(t *testing.T) {
 func TestHostedPanelPreviewRectWithoutChatOverlayKeepsCornerUnderHelp(t *testing.T) {
 	m := hostedModel(t, 212, 49, true)
 	m.hosted.chatOverlay = false
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.preview.state = PreviewStatePlaying
 	panel := m.hostedPanel()
 	if panel.PreviewCols == 0 {

@@ -5,11 +5,12 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	"github.com/pedrosatin/ttv-tui/internal/store"
 )

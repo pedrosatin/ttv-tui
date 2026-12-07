@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/pedrosatin/ttv-tui/internal/config"
 )
 
@@ -49,7 +51,7 @@ func TestRuntimeBasePrivacy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+			waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 			mgr.mu.Lock()
 			dir := mgr.session.dir
 			mgr.mu.Unlock()
@@ -157,7 +159,7 @@ func TestSessaoAbreComNomesOcupadosEmTmp(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Start: %v", err)
 		}
-		waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+		waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 		mgr.mu.Lock()
 		dir := mgr.session.dir
 		mgr.mu.Unlock()

@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // This test file never invokes real streamlink or mpv. Instead, when
@@ -115,7 +117,7 @@ func waitUntil(timeout time.Duration, cond func() bool) bool {
 	return true
 }
 
-func waitForState(t *testing.T, ch <-chan Event, gen uint64, want State, timeout time.Duration) Event {
+func waitForState(t *testing.T, ch <-chan Event, gen uint64, want catalog.PlayerState, timeout time.Duration) Event {
 	t.Helper()
 	deadline := time.After(timeout)
 	for {
@@ -144,19 +146,19 @@ func TestPlayingOnlyAfterIPCEvent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	ev := waitForState(t, mgr.Events(), gen, StateStarting, 3*time.Second)
-	if ev.State != StateStarting {
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, 3*time.Second)
+	if ev.State != catalog.PlayerStateStarting {
 		t.Fatalf("first useful state = %s, want iniciando", ev.State)
 	}
 	// Helper delays playback-restart; ensure we are not playing yet for a moment.
 	select {
 	case ev := <-mgr.Events():
-		if ev.Generation == gen && ev.State == StatePlaying {
+		if ev.Generation == gen && ev.State == catalog.PlayerStatePlaying {
 			t.Fatal("playing reported before helper sent playback-restart")
 		}
 	case <-time.After(100 * time.Millisecond):
 	}
-	play := waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	play := waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	if play.Login != "gaules" {
 		t.Fatalf("login = %q, want gaules", play.Login)
 	}
@@ -170,19 +172,19 @@ func TestChannelSwitchABCLeavesOnlyC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start A: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), genA, StateStarting, 3*time.Second)
+	_ = waitForState(t, mgr.Events(), genA, catalog.PlayerStateStarting, 3*time.Second)
 
 	genB, err := mgr.Start(testTarget("channel-b"))
 	if err != nil {
 		t.Fatalf("Start B: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), genB, StateStarting, 3*time.Second)
+	_ = waitForState(t, mgr.Events(), genB, catalog.PlayerStateStarting, 3*time.Second)
 
 	genC, err := mgr.Start(testTarget("channel-c"))
 	if err != nil {
 		t.Fatalf("Start C: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), genC, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), genC, catalog.PlayerStatePlaying, 5*time.Second)
 
 	mgr.mu.Lock()
 	sess := mgr.session
@@ -227,7 +229,7 @@ func TestSIGTERMIgnoredEscalatesToSIGKILL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateStarting, 3*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, 3*time.Second)
 
 	mgr.mu.Lock()
 	pid := mgr.session.Pid()
@@ -256,9 +258,9 @@ func TestSocketEOFBecomesEnded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateStarting, 3*time.Second)
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
-	ev := waitForState(t, mgr.Events(), gen, StateEnded, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, 3*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStateEnded, 5*time.Second)
 	// Process stays alive after closing the IPC connection → mpv_dead.
 	if ev.Reason != EndReasonMPVDead && ev.Reason != EndReasonSocketEOF {
 		t.Fatalf("reason = %q, want mpv_dead or socket_eof", ev.Reason)
@@ -273,8 +275,8 @@ func TestProcessErrorBecomesErrorWithLastLine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateStarting, 3*time.Second)
-	ev := waitForState(t, mgr.Events(), gen, StateError, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, 3*time.Second)
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStateError, 5*time.Second)
 	if !strings.Contains(ev.LastLine, "NO_PLAYABLE_STREAMS") {
 		t.Fatalf("LastLine = %q, want it to contain NO_PLAYABLE_STREAMS", ev.LastLine)
 	}
@@ -308,7 +310,7 @@ func TestStaleGenerationEventsAreDiscardable(t *testing.T) {
 			if ev.Generation != current {
 				t.Fatalf("unexpected future gen %d", ev.Generation)
 			}
-			if ev.State == StatePlaying {
+			if ev.State == catalog.PlayerStatePlaying {
 				seenB = true
 			}
 		case <-deadline:
@@ -325,7 +327,7 @@ func TestSocketRemovedAfterExit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	mgr.mu.Lock()
 	socket := ""
@@ -363,15 +365,15 @@ func TestPreRollHoldEntersAndLeavesBreak(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateStarting, 3*time.Second)
-	br := waitForState(t, mgr.Events(), gen, StateBreak, 5*time.Second)
-	if br.State != StateBreak {
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, 3*time.Second)
+	br := waitForState(t, mgr.Events(), gen, catalog.PlayerStateBreak, 5*time.Second)
+	if br.State != catalog.PlayerStateBreak {
 		t.Fatalf("state = %s", br.State)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 }
 
-func sessionState(mgr *Manager) (State, bool) {
+func sessionState(mgr *Manager) (catalog.PlayerState, bool) {
 	mgr.mu.Lock()
 	sess := mgr.session
 	mgr.mu.Unlock()
@@ -396,7 +398,7 @@ func expectNoBreak(t *testing.T, ch <-chan Event, gen uint64, d time.Duration) {
 			if ev.Generation != gen {
 				continue
 			}
-			if ev.State == StateBreak || ev.BreakElapsed > 0 {
+			if ev.State == catalog.PlayerStateBreak || ev.BreakElapsed > 0 {
 				t.Fatalf("unexpected interval: state=%s elapsed=%s", ev.State, ev.BreakElapsed)
 			}
 		case <-deadline:
@@ -414,12 +416,12 @@ func TestIPCSilenceNeverEntersBreak(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	start := time.Now()
 	expectNoBreak(t, mgr.Events(), gen, 5500*time.Millisecond)
 	st, hold := sessionState(mgr)
 	t.Logf("after %s of IPC silence: state=%s adHold=%v", time.Since(start).Round(100*time.Millisecond), st, hold)
-	if st != StatePlaying || hold {
+	if st != catalog.PlayerStatePlaying || hold {
 		t.Fatalf("state=%s adHold=%v, want tocando without hold", st, hold)
 	}
 }
@@ -434,8 +436,8 @@ func TestAdHoldStartAndEndRecoversWithoutInteraction(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
-	_ = waitForState(t, mgr.Events(), gen, StateBreak, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateBreak, 5*time.Second)
 
 	sawCounter := false
 	deadline := time.After(5 * time.Second)
@@ -446,11 +448,11 @@ func TestAdHoldStartAndEndRecoversWithoutInteraction(t *testing.T) {
 				continue
 			}
 			switch ev.State {
-			case StateBreak:
+			case catalog.PlayerStateBreak:
 				if ev.BreakElapsed >= time.Second {
 					sawCounter = true
 				}
-			case StatePlaying:
+			case catalog.PlayerStatePlaying:
 				if ev.BreakElapsed != 0 {
 					t.Fatalf("playing event carries counter %s", ev.BreakElapsed)
 				}
@@ -466,7 +468,7 @@ func TestAdHoldStartAndEndRecoversWithoutInteraction(t *testing.T) {
 		t.Fatal("counter never advanced during the hold")
 	}
 	expectNoBreak(t, mgr.Events(), gen, time.Second)
-	if st, hold := sessionState(mgr); st != StatePlaying || hold {
+	if st, hold := sessionState(mgr); st != catalog.PlayerStatePlaying || hold {
 		t.Fatalf("state=%s adHold=%v after hold end", st, hold)
 	}
 }
@@ -480,9 +482,9 @@ func TestAdInfoLinesAloneDoNotClaimBreak(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	expectNoBreak(t, mgr.Events(), gen, 2*time.Second)
-	if st, hold := sessionState(mgr); st != StatePlaying || hold {
+	if st, hold := sessionState(mgr); st != catalog.PlayerStatePlaying || hold {
 		t.Fatalf("state=%s adHold=%v, want tocando", st, hold)
 	}
 }
@@ -496,14 +498,14 @@ func TestAdHoldWithoutEndIsBounded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
-	_ = waitForState(t, mgr.Events(), gen, StateBreak, 5*time.Second)
-	back := waitForState(t, mgr.Events(), gen, StatePlaying, 4*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateBreak, 5*time.Second)
+	back := waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 4*time.Second)
 	if back.BreakElapsed != 0 {
 		t.Fatalf("counter after withdrawal = %s", back.BreakElapsed)
 	}
 	expectNoBreak(t, mgr.Events(), gen, 1500*time.Millisecond)
-	if st, hold := sessionState(mgr); st != StatePlaying || hold {
+	if st, hold := sessionState(mgr); st != catalog.PlayerStatePlaying || hold {
 		t.Fatalf("state=%s adHold=%v after ceiling", st, hold)
 	}
 }
@@ -524,12 +526,12 @@ func TestAdHoldOldGenerationIgnored(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start A: %v", err)
 	}
-	_ = waitForState(t, mgrA.Events(), genA, StateBreak, 5*time.Second)
+	_ = waitForState(t, mgrA.Events(), genA, catalog.PlayerStateBreak, 5*time.Second)
 	genB, err := mgrA.Start(testTarget("chan-b"))
 	if err != nil {
 		t.Fatalf("Start B: %v", err)
 	}
-	_ = waitForState(t, mgrA.Events(), genB, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgrA.Events(), genB, catalog.PlayerStatePlaying, 5*time.Second)
 	expectNoBreak(t, mgrA.Events(), genB, time.Second)
 }
 
@@ -540,17 +542,17 @@ func TestPauseDuringHoldKeepsPausedThenResumesBreak(t *testing.T) {
 	var got []Event
 	s := &Session{
 		cfg:   sessionConfig{Generation: 7, Target: testTarget("x"), Emit: func(ev Event) { got = append(got, ev) }},
-		state: StatePlaying,
+		state: catalog.PlayerStatePlaying,
 	}
 	s.startAdHold()
 	s.applyPauseObservation(true)
 	s.applyPauseObservation(false)
 	s.endAdHold()
-	var states []State
+	var states []catalog.PlayerState
 	for _, ev := range got {
 		states = append(states, ev.State)
 	}
-	want := []State{StateBreak, StatePaused, StateBreak, StatePlaying}
+	want := []catalog.PlayerState{catalog.PlayerStateBreak, catalog.PlayerStatePaused, catalog.PlayerStateBreak, catalog.PlayerStatePlaying}
 	if fmt.Sprint(states) != fmt.Sprint(want) {
 		t.Fatalf("states=%v want %v", states, want)
 	}
@@ -1047,8 +1049,8 @@ func TestPlaybackBaselineSyncsVolumeAndPause(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	play := waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
-	if play.State != StatePlaying {
+	play := waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+	if play.State != catalog.PlayerStatePlaying {
 		t.Fatalf("state=%s, want tocando after baseline unpause", play.State)
 	}
 	waitVolume(t, mgr, gen, 100, 3*time.Second)
@@ -1059,7 +1061,7 @@ func TestPlaybackBaselineSyncsVolumeAndPause(t *testing.T) {
 	// Both baselines must reach mpv, in any order. The session has to end up
 	// playing with the pause lifted: the helper opened paused.
 	waitCommands(t, cmdLog, 5*time.Second, `["set_property","volume",100]`, `["set_property","pause",false]`)
-	waitCommandsSettled(t, mgr, StatePlaying, 5*time.Second)
+	waitCommandsSettled(t, mgr, catalog.PlayerStatePlaying, 5*time.Second)
 	raw, err := os.ReadFile(cmdLog)
 	if err != nil {
 		t.Fatal(err)
@@ -1073,11 +1075,11 @@ func TestPlaybackBaselineSyncsVolumeAndPause(t *testing.T) {
 	if err := mgr.TogglePause(); err != nil {
 		t.Fatalf("TogglePause: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePaused, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePaused, 5*time.Second)
 	if err := mgr.TogglePause(); err != nil {
 		t.Fatalf("TogglePause resume: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	if err := mgr.AdjustVolume(-5); err != nil {
 		t.Fatalf("AdjustVolume: %v", err)
@@ -1097,7 +1099,7 @@ func TestPauseCommandCorrelatesByRequestID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	if err := mgr.TogglePause(); err != nil {
 		t.Fatalf("TogglePause: %v", err)
@@ -1106,14 +1108,14 @@ func TestPauseCommandCorrelatesByRequestID(t *testing.T) {
 	// While the helper delays the reply, state must stay playing.
 	select {
 	case ev := <-mgr.Events():
-		if ev.Generation == gen && ev.State == StatePaused {
+		if ev.Generation == gen && ev.State == catalog.PlayerStatePaused {
 			t.Fatal("state became paused before correlated reply")
 		}
 	case <-time.After(80 * time.Millisecond):
 	}
 
-	ev := waitForState(t, mgr.Events(), gen, StatePaused, 5*time.Second)
-	if ev.State != StatePaused {
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStatePaused, 5*time.Second)
+	if ev.State != catalog.PlayerStatePaused {
 		t.Fatalf("state=%s", ev.State)
 	}
 
@@ -1127,7 +1129,7 @@ func TestStaleRequestIDReplyIgnored(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	mgr.mu.Lock()
 	sess := mgr.session
@@ -1143,7 +1145,7 @@ func TestStaleRequestIDReplyIgnored(t *testing.T) {
 	})
 	select {
 	case ev := <-mgr.Events():
-		if ev.Generation == gen && ev.State == StatePaused {
+		if ev.Generation == gen && ev.State == catalog.PlayerStatePaused {
 			t.Fatal("unknown request_id reply must not pause")
 		}
 	case <-time.After(100 * time.Millisecond):
@@ -1157,7 +1159,7 @@ func TestStaleRequestIDReplyIgnored(t *testing.T) {
 	sess.handleCommandReply(ipcMessage{Error: "success", RequestID: 42})
 	select {
 	case ev := <-mgr.Events():
-		if ev.Generation == gen && ev.State == StatePaused {
+		if ev.Generation == gen && ev.State == catalog.PlayerStatePaused {
 			t.Fatal("superseded request_id reply must not pause")
 		}
 	case <-time.After(100 * time.Millisecond):
@@ -1168,7 +1170,7 @@ func TestStaleRequestIDReplyIgnored(t *testing.T) {
 	sess.pending[7] = pendingCommand{kind: pendingPause, paused: true}
 	sess.cmdMu.Unlock()
 	sess.handleCommandReply(ipcMessage{Error: "success", RequestID: 7})
-	_ = waitForState(t, mgr.Events(), gen, StatePaused, 2*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePaused, 2*time.Second)
 }
 
 func TestSupersededPauseReplyIgnored(t *testing.T) {
@@ -1179,7 +1181,7 @@ func TestSupersededPauseReplyIgnored(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	if err := mgr.TogglePause(); err != nil { // intent: pause
 		t.Fatalf("TogglePause 1: %v", err)
@@ -1197,7 +1199,7 @@ func TestSupersededPauseReplyIgnored(t *testing.T) {
 			if ev.Generation != gen {
 				continue
 			}
-			if ev.State == StatePlaying {
+			if ev.State == catalog.PlayerStatePlaying {
 				mgr.mu.Lock()
 				sess := mgr.session
 				mgr.mu.Unlock()
@@ -1219,7 +1221,7 @@ func TestSupersededPauseReplyIgnored(t *testing.T) {
 				paused := sess.paused
 				st := sess.state
 				sess.mu.Unlock()
-				if st == StatePlaying && !paused {
+				if st == catalog.PlayerStatePlaying && !paused {
 					return
 				}
 				t.Fatalf("timeout; state=%s paused=%v", st, paused)
@@ -1236,13 +1238,13 @@ func TestPreviousGenerationEventDoesNotAffectCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start A: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), genA, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), genA, catalog.PlayerStatePlaying, 5*time.Second)
 
 	genB, err := mgr.Start(testTarget("gen-b"))
 	if err != nil {
 		t.Fatalf("Start B: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), genB, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), genB, catalog.PlayerStatePlaying, 5*time.Second)
 
 	// Synthesize a stale event as a consumer would see — Manager still tags generation.
 	// Prove the active session volume/state are B's after an A-tagged pause event is ignored
@@ -1255,7 +1257,7 @@ func TestPreviousGenerationEventDoesNotAffectCurrent(t *testing.T) {
 	}
 
 	// Emit a fake stale event into the channel (as if a late A callback fired).
-	mgr.emit(Event{Generation: genA, State: StatePaused, Login: "gen-a", Volume: 10})
+	mgr.emit(Event{Generation: genA, State: catalog.PlayerStatePaused, Login: "gen-a", Volume: 10})
 
 	current := mgr.Generation()
 	if current != genB {
@@ -1268,7 +1270,7 @@ func TestPreviousGenerationEventDoesNotAffectCurrent(t *testing.T) {
 			if ev.Generation < genB {
 				continue // discard — same rule the UI uses
 			}
-			if ev.Generation == genB && ev.State == StatePaused && ev.Login == "gen-a" {
+			if ev.Generation == genB && ev.State == catalog.PlayerStatePaused && ev.Login == "gen-a" {
 				t.Fatal("current generation carried stale A pause")
 			}
 			if ev.Generation == genB {
@@ -1287,7 +1289,7 @@ func TestVolumeClampOnAdjust(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	if err := mgr.SetVolume(100); err != nil {
 		t.Fatalf("SetVolume: %v", err)
@@ -1343,7 +1345,7 @@ func waitCommands(t *testing.T, path string, timeout time.Duration, want ...stri
 // waitCommandsSettled waits until mpv has replied to every command sent and the
 // session is in want. Replies follow the events the helper sent on connect, so
 // none of those can still change the state afterwards.
-func waitCommandsSettled(t *testing.T, mgr *Manager, want State, timeout time.Duration) {
+func waitCommandsSettled(t *testing.T, mgr *Manager, want catalog.PlayerState, timeout time.Duration) {
 	t.Helper()
 	mgr.mu.Lock()
 	sess := mgr.session
@@ -1406,13 +1408,13 @@ func TestRestartKeepsTheVolumeOfTheSameChannel(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Start(%s): %v", login, err)
 		}
-		_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+		_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 		return gen
 	}
 	settled := func(gen uint64, want int) {
 		t.Helper()
 		waitVolume(t, mgr, gen, want, 3*time.Second)
-		waitCommandsSettled(t, mgr, StatePlaying, 5*time.Second)
+		waitCommandsSettled(t, mgr, catalog.PlayerStatePlaying, 5*time.Second)
 		command := fmt.Sprintf(`["set_property","volume",%d]`, want)
 		if got := lastVolumeSet(t, cmdLog); !strings.Contains(got, command) {
 			t.Fatalf("last volume sent = %q, want %s", got, command)
@@ -1456,7 +1458,7 @@ func TestVolumeZeroSurvivesTheRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	if err := mgr.SetVolume(0); err != nil {
 		t.Fatal(err)
 	}
@@ -1465,9 +1467,9 @@ func TestVolumeZeroSurvivesTheRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	waitCommands(t, cmdLog, 5*time.Second, `["set_property","volume",0]`)
-	waitCommandsSettled(t, mgr, StatePlaying, 5*time.Second)
+	waitCommandsSettled(t, mgr, catalog.PlayerStatePlaying, 5*time.Second)
 	if got := lastVolumeSet(t, cmdLog); !strings.Contains(got, `["set_property","volume",0]`) {
 		t.Fatalf("muted channel came back at %q", got)
 	}
@@ -1499,7 +1501,7 @@ func TestCtrlXStopRemovesSocketKeepsManagerUsable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	mgr.mu.Lock()
 	socket := ""
@@ -1514,7 +1516,7 @@ func TestCtrlXStopRemovesSocketKeepsManagerUsable(t *testing.T) {
 	}
 
 	mgr.Stop()
-	_ = waitForState(t, mgr.Events(), gen, StateEnded, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateEnded, 5*time.Second)
 
 	if !waitUntil(3*time.Second, func() bool { return endpointGone(socket) }) {
 		t.Fatalf("socket still present: %s", socket)
@@ -1528,7 +1530,7 @@ func TestCtrlXStopRemovesSocketKeepsManagerUsable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start again: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen2, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen2, catalog.PlayerStatePlaying, 5*time.Second)
 }
 
 func TestHelperExitBecomesEnded(t *testing.T) {
@@ -1538,9 +1540,9 @@ func TestHelperExitBecomesEnded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
-	ev := waitForState(t, mgr.Events(), gen, StateEnded, 5*time.Second)
-	if ev.State != StateEnded {
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStateEnded, 5*time.Second)
+	if ev.State != catalog.PlayerStateEnded {
 		t.Fatalf("state=%s", ev.State)
 	}
 }
@@ -1552,7 +1554,7 @@ func TestPausePropertyChangeFromMPVWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	mgr.mu.Lock()
 	sess := mgr.session
@@ -1567,8 +1569,8 @@ func TestPausePropertyChangeFromMPVWindow(t *testing.T) {
 		Name:  "pause",
 		Data:  json.RawMessage("true"),
 	})
-	ev := waitForState(t, mgr.Events(), gen, StatePaused, 2*time.Second)
-	if ev.State != StatePaused {
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStatePaused, 2*time.Second)
+	if ev.State != catalog.PlayerStatePaused {
 		t.Fatalf("state=%s", ev.State)
 	}
 
@@ -1577,7 +1579,7 @@ func TestPausePropertyChangeFromMPVWindow(t *testing.T) {
 		Name:  "pause",
 		Data:  json.RawMessage("false"),
 	})
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 2*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 2*time.Second)
 }
 
 func TestDefaultCommandShape(t *testing.T) {
@@ -1633,8 +1635,8 @@ func TestRealStreamlinkSmoke(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateStarting, 5*time.Second)
-	ev := waitForState(t, mgr.Events(), gen, StatePlaying, 60*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, 5*time.Second)
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 60*time.Second)
 	t.Logf("playing: %+v", ev)
 
 	mgr.mu.Lock()
@@ -1654,7 +1656,7 @@ func TestRealStreamlinkSmoke(t *testing.T) {
 	if err := mgr.TogglePause(); err != nil {
 		t.Fatalf("TogglePause: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePaused, 10*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePaused, 10*time.Second)
 	t.Logf("paused ok")
 
 	if err := mgr.AdjustVolume(-5); err != nil {
@@ -1666,10 +1668,10 @@ func TestRealStreamlinkSmoke(t *testing.T) {
 	if err := mgr.TogglePause(); err != nil {
 		t.Fatalf("TogglePause resume: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 10*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 10*time.Second)
 
 	mgr.Stop()
-	_ = waitForState(t, mgr.Events(), gen, StateEnded, 10*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateEnded, 10*time.Second)
 	time.Sleep(500 * time.Millisecond)
 	if pid > 0 {
 		if pidExists(pid) {
@@ -1714,8 +1716,8 @@ func assertLongRuntimeDirFallsBackTo(t *testing.T, longDir, base string) {
 		t.Fatalf("Start: %v", err)
 	}
 
-	_ = waitForState(t, mgr.Events(), gen, StateStarting, 3*time.Second)
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, 3*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	mgr.mu.Lock()
 	var socket, sessionDir string
@@ -1770,7 +1772,7 @@ func TestLongRuntimeDirDefaultEnvFallsBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	mgr.mu.Lock()
 	var socket, sessionDir string
@@ -1835,7 +1837,7 @@ func TestFallbackNotWritableReturnsError(t *testing.T) {
 	}
 
 	// Verify manager emitted StateError with the same reason
-	ev := waitForState(t, mgr.Events(), gen, StateError, 3*time.Second)
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStateError, 3*time.Second)
 	if !strings.Contains(ev.LastLine, expectedPath) {
 		t.Fatalf("LastLine %q missing attempted path %q", ev.LastLine, expectedPath)
 	}
@@ -1926,7 +1928,7 @@ func TestManagerPreservesVolumeByTargetIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	// Adjust volume to 40.
 	if err := mgr.AdjustVolume(-60); err != nil {
@@ -2064,8 +2066,8 @@ func TestCheckTools_WindowShimWithoutRealMpv(t *testing.T) {
 		if !errors.As(err, &missing) {
 			t.Fatalf("expected MissingToolError, got: %T (%v)", err, err)
 		}
-		if FailureOf(err) != FailureMPVMissing {
-			t.Fatalf("FailureOf(%v) = %q, want %q", err, FailureOf(err), FailureMPVMissing)
+		if FailureOf(err) != catalog.PlayerFailureMPVMissing {
+			t.Fatalf("FailureOf(%v) = %q, want %q", err, FailureOf(err), catalog.PlayerFailureMPVMissing)
 		}
 	})
 }

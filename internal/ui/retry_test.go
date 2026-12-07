@@ -3,10 +3,11 @@ package ui
 import (
 	"context"
 	"errors"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -23,10 +24,10 @@ func playerErrorModel(t *testing.T, lang string) (Model, *fakePlayback) {
 	m.catalog = mustCatalog(t, lang)
 	updated, _ := m.Update(PlayerStatusMsg{
 		Generation: 1,
-		State:      PlayerStateError,
+		State:      catalog.PlayerStateError,
 		Login:      "gaules",
 		LastLine:   "error: network failure",
-		Failure:    PlayerFailureNetwork,
+		Failure:    catalog.PlayerFailureNetwork,
 	})
 	return updated.(Model), pb
 }
@@ -44,8 +45,8 @@ func pressRRestartsPlayer(t *testing.T, m Model, pb *fakePlayback) {
 	if m.notices.status == m.t("layout.hidden_list_key") {
 		t.Fatalf("r was taken as a hidden list key: notice=%q", m.notices.status)
 	}
-	if m.PlayerState() != PlayerStateStarting {
-		t.Fatalf("player state after r = %q, want %q", m.PlayerState(), PlayerStateStarting)
+	if m.PlayerState() != catalog.PlayerStateStarting {
+		t.Fatalf("player state after r = %q, want %q", m.PlayerState(), catalog.PlayerStateStarting)
 	}
 	drainCmd(t, m, cmd)
 	if len(pb.started) != before+1 || pb.started[len(pb.started)-1] != "gaules" {

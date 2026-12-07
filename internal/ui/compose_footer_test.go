@@ -6,6 +6,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/chat"
@@ -38,9 +40,9 @@ func withMessages(t *testing.T, m Model, n int) Model {
 	if n == 0 {
 		return m
 	}
-	msgs := make([]ChatMessage, 0, n)
+	msgs := make([]catalog.ChatMessage, 0, n)
 	for i := 0; i < n; i++ {
-		msgs = append(msgs, ChatMessage{
+		msgs = append(msgs, catalog.ChatMessage{
 			Generation: m.chat.panel.gen, Kind: chat.MessageChat,
 			ID: fmt.Sprintf("m%d", i), User: "u", DisplayName: "User", Body: fmt.Sprintf("msg %d", i),
 		})

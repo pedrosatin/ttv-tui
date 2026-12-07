@@ -23,7 +23,7 @@ type fakeChat struct {
 	hasToken    bool
 	username    string
 	caps        *catalog.ChatCapabilities
-	sent        []ChatSendRequest
+	sent        []catalog.ChatSendRequest
 }
 
 func (f *fakeChat) Capabilities(ch catalog.Channel) (catalog.ChatCapabilities, bool) {
@@ -59,7 +59,7 @@ func (f *fakeChat) Join(ch catalog.Channel) tea.Cmd {
 			Generation: gen,
 			Platform:   plat,
 			Channel:    login,
-			State:      ChatStateConnecting,
+			State:      catalog.ChatStateConnecting,
 			Anonymous:  !f.hasToken,
 			FromJoin:   true,
 		}
@@ -77,7 +77,7 @@ func (f *fakeChat) Reconnect() tea.Cmd {
 		return ChatEventMsg{
 			Generation: gen,
 			Channel:    ch,
-			State:      ChatStateConnecting,
+			State:      catalog.ChatStateConnecting,
 			Anonymous:  !f.hasToken,
 			FromJoin:   true,
 		}
@@ -88,18 +88,18 @@ func (f *fakeChat) Stop() tea.Cmd {
 	f.stopped++
 	return func() tea.Msg {
 		return ChatEventMsg{
-			State: ChatStateDisconnected,
+			State: catalog.ChatStateDisconnected,
 		}
 	}
 }
 
-func (f *fakeChat) Send(req ChatSendRequest) tea.Cmd {
+func (f *fakeChat) Send(req catalog.ChatSendRequest) tea.Cmd {
 	f.sent = append(f.sent, req)
 	return func() tea.Msg {
 		return ChatEventMsg{
 			Generation: req.Generation,
 			Channel:    req.Channel,
-			SendUpdates: []ChatSendStatusUpdate{
+			SendUpdates: []catalog.ChatSendStatusUpdate{
 				{
 					Generation: req.Generation,
 					Channel:    req.Channel,
@@ -123,7 +123,7 @@ func TestChatPanel_LifecycleMessagesHighlightAndChannelSwitch(t *testing.T) {
 	// 1. Select first channel "gaules" -> starts chat connecting.
 	updated, cmd := m.Update(ChannelSelectedMsg{Channel: catalog.Channel{ID: "1", Login: "gaules", DisplayName: "Gaules"}})
 	m = updated.(Model)
-	if m.ChatState() != ChatStateConnecting || m.ChatChannel() != "gaules" {
+	if m.ChatState() != catalog.ChatStateConnecting || m.ChatChannel() != "gaules" {
 		t.Fatalf("ChatState=%q ChatChannel=%q", m.ChatState(), m.ChatChannel())
 	}
 	if cmd == nil {
@@ -136,14 +136,14 @@ func TestChatPanel_LifecycleMessagesHighlightAndChannelSwitch(t *testing.T) {
 	}
 
 	// 2. Receive connected state, roomstate, normal + highlighted messages.
-	rs := ChatRoomState{Slow: 15, FollowersOnly: 10, SubsOnly: true, EmoteOnly: true, R9K: true}
+	rs := catalog.ChatRoomState{Slow: 15, FollowersOnly: 10, SubsOnly: true, EmoteOnly: true, R9K: true}
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      ChatStateConnected,
+		State:      catalog.ChatStateConnected,
 		Anonymous:  true,
 		RoomState:  &rs,
-		Messages: []ChatMessage{
+		Messages: []catalog.ChatMessage{
 			{
 				Generation:  1,
 				Kind:        chat.MessageChat,
@@ -168,8 +168,8 @@ func TestChatPanel_LifecycleMessagesHighlightAndChannelSwitch(t *testing.T) {
 	})
 	m = updated.(Model)
 
-	if m.ChatState() != ChatStateConnected {
-		t.Fatalf("ChatState=%q, want %q", m.ChatState(), ChatStateConnected)
+	if m.ChatState() != catalog.ChatStateConnected {
+		t.Fatalf("ChatState=%q, want %q", m.ChatState(), catalog.ChatStateConnected)
 	}
 	if len(m.ChatMessages()) != 2 {
 		t.Fatalf("ChatMessages len=%d, want 2", len(m.ChatMessages()))
@@ -226,10 +226,10 @@ func TestChatPanel_LifecycleMessagesHighlightAndChannelSwitch(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      ChatStateReconnecting,
+		State:      catalog.ChatStateReconnecting,
 	})
 	m = updated.(Model)
-	if m.ChatState() != ChatStateReconnecting {
+	if m.ChatState() != catalog.ChatStateReconnecting {
 		t.Fatalf("ChatState=%q, want reconnecting", m.ChatState())
 	}
 	if !strings.Contains(m.View(), "Reconnecting to #gaules...") {
@@ -250,8 +250,8 @@ func TestChatPanel_LifecycleMessagesHighlightAndChannelSwitch(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      ChatStateConnected,
-		Messages: []ChatMessage{
+		State:      catalog.ChatStateConnected,
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: chat.MessageChat, DisplayName: "OldGenUser", Body: "leaked message"},
 		},
 	})
@@ -271,8 +271,8 @@ func TestChatPanel_LifecycleMessagesHighlightAndChannelSwitch(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      ChatStateConnected,
-		Messages: []ChatMessage{
+		State:      catalog.ChatStateConnected,
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: chat.MessageChat, DisplayName: "OldGenUser2", Body: "second leaked message"},
 		},
 	})
@@ -285,8 +285,8 @@ func TestChatPanel_LifecycleMessagesHighlightAndChannelSwitch(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 2,
 		Channel:    "alanzoka",
-		State:      ChatStateConnected,
-		Messages: []ChatMessage{
+		State:      catalog.ChatStateConnected,
+		Messages: []catalog.ChatMessage{
 			{Generation: 2, Kind: chat.MessageChat, DisplayName: "AlanFan", Body: "Oi Alan!"},
 		},
 	})
@@ -315,7 +315,7 @@ func TestChatCompose_KeysDraftPreservationEmptySendAndDeliveryLifecycle(t *testi
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      ChatStateConnected,
+		State:      catalog.ChatStateConnected,
 		Anonymous:  false,
 	})
 	m = updated.(Model)
@@ -397,7 +397,7 @@ func TestChatCompose_KeysDraftPreservationEmptySendAndDeliveryLifecycle(t *testi
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		SendUpdates: []ChatSendStatusUpdate{
+		SendUpdates: []catalog.ChatSendStatusUpdate{
 			{
 				Generation: 1,
 				Channel:    "gaules",
@@ -427,7 +427,7 @@ func TestChatCompose_KeysDraftPreservationEmptySendAndDeliveryLifecycle(t *testi
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		SendUpdates: []ChatSendStatusUpdate{
+		SendUpdates: []catalog.ChatSendStatusUpdate{
 			{
 				Generation: 1,
 				Channel:    "gaules",
@@ -446,7 +446,7 @@ func TestChatCompose_KeysDraftPreservationEmptySendAndDeliveryLifecycle(t *testi
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		SendUpdates: []ChatSendStatusUpdate{
+		SendUpdates: []catalog.ChatSendStatusUpdate{
 			{
 				Generation: 1,
 				Channel:    "gaules",
@@ -519,7 +519,7 @@ func joinChatFixture(t *testing.T, lang string) Model {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      ChatStateConnected,
+		State:      catalog.ChatStateConnected,
 		Anonymous:  true,
 	})
 	return updated.(Model)
@@ -531,7 +531,7 @@ func TestChatModeration_ClearChatTimeoutBanAndClearMsg(t *testing.T) {
 	updated, _ := m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []ChatMessage{
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: chat.MessageChat, ID: "msg-keep", User: "alice", DisplayName: "Alice", Body: "hello"},
 			{Generation: 1, Kind: chat.MessageChat, ID: "msg-gone", User: "baduser", DisplayName: "BadUser", Body: "spam"},
 			{Generation: 1, Kind: chat.MessageChat, ID: "msg-other", User: "bob", DisplayName: "Bob", Body: "noise"},
@@ -590,7 +590,7 @@ func TestChatModeration_ClearChatTimeoutBanAndClearMsg(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []ChatMessage{
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: chat.MessageChat, ID: "to-delete", User: "carol", DisplayName: "Carol", Body: "bye"},
 		},
 	})
@@ -714,7 +714,7 @@ func TestChatModeration_PTYEvidence(t *testing.T) {
 	updated, _ := m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []ChatMessage{
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: chat.MessageChat, ID: "m1", User: "alice", DisplayName: "Alice", Body: "oi"},
 			{Generation: 1, Kind: chat.MessageChat, ID: "m2", User: "troll", DisplayName: "Troll", Body: "spam"},
 		},
@@ -733,7 +733,7 @@ func TestChatModeration_PTYEvidence(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []ChatMessage{
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: chat.MessageChat, ID: "m3", User: "bob", DisplayName: "Bob", Body: "depois"},
 		},
 	})
@@ -766,7 +766,7 @@ func TestChatUserNotice_ResubWithAndWithoutText(t *testing.T) {
 	updated, _ := m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []ChatMessage{
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: chat.MessageChat, ID: "m1", User: "alice", DisplayName: "Alice", Body: "hello"},
 			{
 				Generation:  1,
@@ -858,7 +858,7 @@ func TestChatUserNotice_I18nENAndPTBR(t *testing.T) {
 			updated, _ := m.Update(ChatEventMsg{
 				Generation: 1,
 				Channel:    "gaules",
-				Messages: []ChatMessage{
+				Messages: []catalog.ChatMessage{
 					{
 						Generation:  1,
 						Kind:        chat.MessageSystem,
@@ -910,7 +910,7 @@ func TestChatUserNotice_PTYEvidence(t *testing.T) {
 	updated, _ := m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []ChatMessage{
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: chat.MessageChat, ID: "m1", User: "alice", DisplayName: "Alice", Body: "oi"},
 			{
 				Generation:  1,

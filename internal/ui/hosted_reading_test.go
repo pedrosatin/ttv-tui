@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -88,7 +90,7 @@ func TestHostedVideoOnlySaysHowToComeBack(t *testing.T) {
 
 func TestHostedNarrowHintSurvivesATightBar(t *testing.T) {
 	m := hostedModel(t, 70, 49, true)
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.player.login = "um_canal_com_nome_bem_comprido"
 	if bar := ansi.Strip(m.StatusBar()); !strings.Contains(bar, m.t("status.chat_narrow")) {
 		t.Fatalf("a dica sumiu da barra: %q", bar)

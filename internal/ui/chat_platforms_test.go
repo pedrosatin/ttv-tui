@@ -60,8 +60,8 @@ func chatLine(gen uint64, plat, channel, body string) ChatEventMsg {
 		Generation: gen,
 		Platform:   plat,
 		Channel:    channel,
-		State:      ChatStateConnected,
-		Messages: []ChatMessage{{
+		State:      catalog.ChatStateConnected,
+		Messages: []catalog.ChatMessage{{
 			Generation: gen, Kind: catalog.ChatMessageChat, ReceivedAt: time.Now(),
 			User: "viewer", DisplayName: "Viewer", Body: body,
 		}},
@@ -246,7 +246,7 @@ func TestChatZeroMessageLimitMeansNoLimit(t *testing.T) {
 	fc := &fakeChat{hasToken: true, username: "tester", caps: &caps}
 	m := newClassicModel(mustCatalog(t, i18n.LangEN), WithChat(fc))
 	m = selectChannel(t, m, catalog.Channel{Login: "foo"})
-	m.chat.panel.state = ChatStateConnected
+	m.chat.panel.state = catalog.ChatStateConnected
 
 	m.chat.composeDraft = strings.Repeat("a", 900)
 	if m.chat.draftOverLimit() {

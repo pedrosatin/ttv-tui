@@ -29,10 +29,10 @@ func TestCenarioKickSemNavegador(t *testing.T) {
 		}
 		m = feed(t, m, PlayerStatusMsg{
 			Generation: 1,
-			State:      PlayerStateError,
+			State:      catalog.PlayerStateError,
 			Login:      "kick:xqc",
 			LastLine:   "[plugins.kick][error] Could not find Chromium-based web browser executable: Please set the path to a supported web browser using --webbrowser-executable",
-			Failure:    PlayerFailureBrowserMissing,
+			Failure:    catalog.PlayerFailureBrowserMissing,
 		})
 		bar := ansi.Strip(m.StatusBar())
 		if !strings.Contains(bar, "kick_browser") {

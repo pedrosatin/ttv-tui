@@ -3,12 +3,13 @@ package ui
 import (
 	"errors"
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -63,8 +64,8 @@ func TestFeedbackFavoriteSave(t *testing.T) {
 					if strings.Contains(bar, m.t("favorites.added")) || strings.Contains(bar, m.t("favorites.removed")) {
 						t.Errorf("false success: %q", bar)
 					}
-					m.player.state = PlayerStateError
-					m.player.failure = PlayerFailureNetwork
+					m.player.state = catalog.PlayerStateError
+					m.player.failure = catalog.PlayerFailureNetwork
 					if !strings.Contains(ansi.Strip(m.StatusBar()), "✖ "+m.playerFailureText()) {
 						t.Fatal("warning outranks player error")
 					}
@@ -94,19 +95,19 @@ func TestFeedbackRecentSaveFailure(t *testing.T) {
 func TestFeedbackPlayerInfo(t *testing.T) {
 	for _, line := range []string{"[cli][info] Stream ended", "[plugins.twitch][info] Will skip ad segments"} {
 		m := newClassicModel(mustCatalog(t, i18n.LangPTBR))
-		m, _ = pressKeyMsg(m, PlayerStatusMsg{State: PlayerStatePlaying, LastLine: line})
+		m, _ = pressKeyMsg(m, PlayerStatusMsg{State: catalog.PlayerStatePlaying, LastLine: line})
 		if m.player.errorLine() != "" {
 			t.Errorf("info exposed as last error: %q", m.player.errorLine())
 		}
 		if !strings.Contains(ansi.Strip(m.StatusBar()), fmt.Sprintf(m.t("player.info"), line)) {
 			t.Errorf("info not displayed separately: %q", ansi.Strip(m.StatusBar()))
 		}
-		m, _ = pressKeyMsg(m, PlayerStatusMsg{State: PlayerStateEnded, LastLine: line})
-		if m.PlayerState() == PlayerStateError || m.statusParts().tone == toneError {
+		m, _ = pressKeyMsg(m, PlayerStatusMsg{State: catalog.PlayerStateEnded, LastLine: line})
+		if m.PlayerState() == catalog.PlayerStateError || m.statusParts().tone == toneError {
 			t.Fatal("normal end is failure")
 		}
-		m, _ = pressKeyMsg(m, PlayerStatusMsg{State: PlayerStateError, Failure: PlayerFailureUnknown, LastLine: line})
-		if m.PlayerState() != PlayerStateError || m.statusParts().tone != toneError {
+		m, _ = pressKeyMsg(m, PlayerStatusMsg{State: catalog.PlayerStateError, Failure: catalog.PlayerFailureUnknown, LastLine: line})
+		if m.PlayerState() != catalog.PlayerStateError || m.statusParts().tone != toneError {
 			t.Fatal("unexpected exit hidden by info")
 		}
 		if m.player.errorLine() != "" {
@@ -139,7 +140,7 @@ func TestFeedbackLoadingAndEmpty(t *testing.T) {
 
 func TestFeedbackDisconnectedChat(t *testing.T) {
 	for _, lang := range orientationLangs {
-		for _, state := range []ChatState{ChatStateConnecting, ChatStateReconnecting, ChatStateDisconnected, ChatStateError} {
+		for _, state := range []catalog.ChatState{catalog.ChatStateConnecting, catalog.ChatStateReconnecting, catalog.ChatStateDisconnected, catalog.ChatStateError} {
 			m := newClassicModel(mustCatalog(t, lang))
 			m.chat.panel.channel, m.chat.panel.state, m.chat.panel.errText = "demo", state, "connection refused"
 			view := ansi.Strip(strings.Join(m.renderChatLines(12, 80), "\n"))
@@ -147,7 +148,7 @@ func TestFeedbackDisconnectedChat(t *testing.T) {
 			if strings.Contains(view, waiting) {
 				t.Errorf("%s/%s contradicts connection state: %q", lang, state, view)
 			}
-			if (state == ChatStateReconnecting || state == ChatStateDisconnected) && !strings.Contains(view, "connection refused") {
+			if (state == catalog.ChatStateReconnecting || state == catalog.ChatStateDisconnected) && !strings.Contains(view, "connection refused") {
 				t.Errorf("known reason lost: %q", view)
 			}
 		}
@@ -221,7 +222,7 @@ func TestFeedbackPTY(t *testing.T) {
 		m, cmd = pressKey(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'f'}})
 		m, _ = pressKeyMsg(m, cmd())
 	case "disconnected":
-		m.chat.panel.channel, m.chat.panel.state, m.chat.panel.errText = "demo", ChatStateReconnecting, "connection refused"
+		m.chat.panel.channel, m.chat.panel.state, m.chat.panel.errText = "demo", catalog.ChatStateReconnecting, "connection refused"
 		m.layout.showList, m.layout.showChat = false, true
 	default:
 		t.Fatal("unknown PTY state")

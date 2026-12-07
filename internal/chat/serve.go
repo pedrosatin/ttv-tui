@@ -347,6 +347,7 @@ func (s *connSession) handleLine(line string) error {
 		return errors.New("server requested RECONNECT")
 	case EventOther:
 		s.handleOther(ev)
+	case EventMalformed:
 	}
 	return nil
 }

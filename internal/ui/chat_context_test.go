@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/chat"
@@ -17,7 +19,7 @@ import (
 
 func TestContextFirstMessage(t *testing.T) {
 	m := scrollFixture(t, i18n.LangPTBR, 0)
-	for _, msg := range []ChatMessage{
+	for _, msg := range []catalog.ChatMessage{
 		{Kind: chat.MessageChat, FirstMsg: true, User: "Nick", Body: "oi"},
 		{Kind: chat.MessageChat, FirstMsg: true, User: "Nick", Body: "oi", Action: true},
 		{Kind: chat.MessageChat, FirstMsg: true, User: "Nick", Body: "oi", Highlighted: true},
@@ -33,7 +35,7 @@ func TestContextSanitization(t *testing.T) {
 	m := scrollFixture(t, i18n.LangPTBR, 0)
 	bad := "\u202a\u202b\u202c\u202d\u202e\u034f\U000e0000\U000e0001\U000e007f"
 	good := "😀 漢字 café a\u0301"
-	msg := ChatMessage{Kind: chat.MessageChat, DisplayName: bad + good, Body: bad + good}
+	msg := catalog.ChatMessage{Kind: chat.MessageChat, DisplayName: bad + good, Body: bad + good}
 	lead, content := m.formatChatMessageParts(msg, false)
 	for _, text := range []string{ansi.Strip(lead + content), formatChatCopyText(msg)} {
 		if strings.ContainsAny(text, bad) {
@@ -49,7 +51,7 @@ func TestContextCopyPayload(t *testing.T) {
 	m := scrollFixture(t, i18n.LangPTBR, 0)
 	received := time.Date(2026, 11, 5, 14, 23, 0, 0, time.Local)
 	m.chat.nowFunc = func() time.Time { return received }
-	m = withChatMessages(t, m, ChatMessage{Kind: chat.MessageChat, User: "login", DisplayName: "Nick", Body: "olá 😀 漢字", ReceivedAt: received})
+	m = withChatMessages(t, m, catalog.ChatMessage{Kind: chat.MessageChat, User: "login", DisplayName: "Nick", Body: "olá 😀 漢字", ReceivedAt: received})
 	forceOSCClipboardEnv(t)
 	var out bytes.Buffer
 	old := osc52Out
@@ -110,7 +112,7 @@ func TestContextPTY(t *testing.T) {
 	m := scrollFixture(t, i18n.LangPTBR, 0)
 	received := time.Date(2026, 11, 5, 14, 23, 0, 0, time.Local)
 	m.chat.nowFunc = func() time.Time { return received }
-	m = withChatMessages(t, m, ChatMessage{Kind: chat.MessageChat, FirstMsg: true, ReceivedAt: received, DisplayName: "N\u202eick", Body: "Olá 😀 漢字 café\u034f\U000e0000"})
+	m = withChatMessages(t, m, catalog.ChatMessage{Kind: chat.MessageChat, FirstMsg: true, ReceivedAt: received, DisplayName: "N\u202eick", Body: "Olá 😀 漢字 café\u034f\U000e0000"})
 	forceOSCClipboardEnv(t)
 	var clipboard bytes.Buffer
 	prev := osc52Out

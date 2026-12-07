@@ -4,13 +4,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
 func TestHostedStatusHidesRawPlayerLog(t *testing.T) {
 	m := hostedModel(t, 212, 49, true)
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.player.infoLine = "[plugins.twitch][info] Will skip ad segments"
 	if bar := m.StatusBar(); strings.Contains(bar, "plugins.twitch") {
 		t.Fatalf("log cru na barra: %q", bar)

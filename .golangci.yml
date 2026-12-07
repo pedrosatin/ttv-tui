@@ -13,6 +13,22 @@ linters:
     - ineffassign
     - staticcheck
     - unused
+    # Travas de tipo para código escrito com ajuda de agentes: switch em enum ou
+    # em union selada precisa cobrir todos os casos (ou ter default), e
+    # conversão redundante, sinal de tipo duplicado, não passa.
+    - exhaustive
+    - gochecksumtype
+    - unconvert
+  settings:
+    exhaustive:
+      # Despachos de tecla tratam só uma parte das ações de propósito.
+      ignore-types:
+        - 'internal/ui\.actionID$'
+        - 'bubbletea\.KeyType$'
+        - 'syscall\.Errno$'
+      default-signifies-exhaustive: true
+    gochecksumtype:
+      default-signifies-exhaustive: false
 
 formatters:
   enable:

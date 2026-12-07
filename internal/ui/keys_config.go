@@ -459,6 +459,7 @@ func actionWorksWhileTyping(a action) bool {
 		switch m {
 		case modeApp, modeGlobal, modeWindow, modeCompose, modeFilter, modeSearch, modeQuickOpen:
 			return true
+		case modeHelp, modeConfirm, modeMenu, modeNormal:
 		}
 	}
 	return false

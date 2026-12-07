@@ -4,10 +4,11 @@ package app
 
 import (
 	"context"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // channelFilterSource feeds bilingual channels so the filter menu can list PT/EN

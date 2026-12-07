@@ -1,9 +1,10 @@
 package twitch
 
 import (
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestPreferSearchChannelsExactFirstAmongOfflineClones(t *testing.T) {

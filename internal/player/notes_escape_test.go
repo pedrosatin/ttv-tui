@@ -3,6 +3,8 @@ package player
 import (
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // hostileReason is a reason phrase as a server could send it: OSC 0 retitles
@@ -45,11 +47,11 @@ func TestSessionClassifiesRawLine(t *testing.T) {
 	line := "error: Unable to open URL: network is unreachable" + hostileReason
 	s := &Session{
 		cfg:   sessionConfig{Generation: 1, Target: testTarget("x"), Emit: func(Event) {}},
-		state: StatePlaying,
+		state: catalog.PlayerStatePlaying,
 	}
 	s.handleLine(line)
-	if s.failClass != FailureNetwork {
-		t.Fatalf("failClass = %q, want %q", s.failClass, FailureNetwork)
+	if s.failClass != catalog.PlayerFailureNetwork {
+		t.Fatalf("failClass = %q, want %q", s.failClass, catalog.PlayerFailureNetwork)
 	}
 	if s.failLine != line || s.lastLine != line {
 		t.Fatalf("failLine = %q, lastLine = %q, want the raw line", s.failLine, s.lastLine)

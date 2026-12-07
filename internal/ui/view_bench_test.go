@@ -120,14 +120,16 @@ func benchHostedModel(tb testing.TB) Model {
 	m = benchKey(tb, m, "enter enter")
 	login := m.chat.panel.channel
 	m = benchRun(tb, m, func() tea.Msg {
-		return PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: login, Volume: 100}
+		return PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: login, Volume: 100}
 	})
 	gen := m.chat.panel.gen
-	m = benchRun(tb, m, func() tea.Msg { return ChatEventMsg{Generation: gen, Channel: login, State: ChatStateConnected} })
+	m = benchRun(tb, m, func() tea.Msg {
+		return ChatEventMsg{Generation: gen, Channel: login, State: catalog.ChatStateConnected}
+	})
 	bodies := []string{"KEKW que jogada 😂😂😂", "boa noite chat 👋", "🔥🔥🔥 GG", "alguém sabe a música? 🎵 tá muito boa essa", "PogChamp"}
-	msgs := make([]ChatMessage, 300)
+	msgs := make([]catalog.ChatMessage, 300)
 	for i := range msgs {
-		msgs[i] = ChatMessage{
+		msgs[i] = catalog.ChatMessage{
 			Generation: gen, Kind: chat.MessageChat, ID: fmt.Sprintf("m%d", i),
 			User: fmt.Sprintf("user%d", i), DisplayName: fmt.Sprintf("User%d", i), Body: bodies[i%len(bodies)],
 		}

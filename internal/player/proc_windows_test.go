@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"golang.org/x/sys/windows"
 )
 
@@ -75,7 +76,7 @@ func TestStreamlinkDeathLeavesDescendantForStop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateStarting, 3*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, 3*time.Second)
 	childPid := waitPidFile(t, pidFile, 5*time.Second)
 	t.Cleanup(func() { killPid(childPid) })
 	child := openProcess(t, childPid)
@@ -210,7 +211,7 @@ func TestStopClosesTheJob(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	mgr.mu.Lock()
 	job := mgr.session.group.job
 	mgr.mu.Unlock()
@@ -343,8 +344,8 @@ func TestAssignAccessDeniedDegradesAndStopKillsTree(t *testing.T) {
 	childPID := waitPidFile(t, pidFile, exitWait)
 	t.Cleanup(func() { killPid(childPID) })
 	child := openProcess(t, childPID)
-	_ = waitForState(t, mgr.Events(), gen, StateStarting, exitWait)
-	ev := waitForState(t, mgr.Events(), gen, StateStarting, exitWait)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, exitWait)
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStateStarting, exitWait)
 	if !ev.ContainmentDegraded {
 		t.Fatal("starting without containment warning")
 	}
@@ -399,7 +400,7 @@ func TestAssignAccessDeniedPlaybackContinues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ev := waitForState(t, mgr.Events(), gen, StatePlaying, exitWait)
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, exitWait)
 	if !ev.ContainmentDegraded {
 		t.Fatal("playing without containment warning")
 	}

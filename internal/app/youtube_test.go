@@ -130,7 +130,7 @@ func TestChatBridgeServesYouTubeChat(t *testing.T) {
 		t.Error("YouTube bridge reported a login")
 	}
 
-	var gotMsgs []ui.ChatMessage
+	var gotMsgs []catalog.ChatMessage
 	connected := false
 	deadline := time.After(5 * time.Second)
 	for len(gotMsgs) == 0 || !connected {
@@ -140,7 +140,7 @@ func TestChatBridgeServesYouTubeChat(t *testing.T) {
 			if ce.Platform != platform.YouTube {
 				t.Fatalf("event platform = %q, want youtube", ce.Platform)
 			}
-			if ce.State == ui.ChatStateConnected {
+			if ce.State == catalog.ChatStateConnected {
 				if ce.ChannelName != "Lofi Girl" {
 					t.Fatalf("Connected ChannelName = %q, want %q", ce.ChannelName, "Lofi Girl")
 				}
@@ -155,7 +155,7 @@ func TestChatBridgeServesYouTubeChat(t *testing.T) {
 		t.Fatalf("got %d messages from fixture, want >= 2", len(gotMsgs))
 	}
 
-	upd := b.Send(ui.ChatSendRequest{Generation: ev.Generation, Channel: "live1234567", Nonce: "n1", Body: "hi"})().(ui.ChatEventMsg)
+	upd := b.Send(catalog.ChatSendRequest{Generation: ev.Generation, Channel: "live1234567", Nonce: "n1", Body: "hi"})().(ui.ChatEventMsg)
 	if len(upd.SendUpdates) != 1 || upd.SendUpdates[0].Status == catalog.ChatDeliveryConfirmed {
 		t.Fatalf("Send on read-only YouTube chat = %+v, want refusal", upd.SendUpdates)
 	}
@@ -202,7 +202,7 @@ func TestChatBridgePropagatesYouTubeErrorReasons(t *testing.T) {
 				select {
 				case m := <-out:
 					ce := m.(ui.ChatEventMsg)
-					if ce.State != ui.ChatStateError {
+					if ce.State != catalog.ChatStateError {
 						continue
 					}
 					if ce.ErrReason != tc.want {
@@ -243,7 +243,7 @@ func TestPlaybackBridgeUsesYouTubeProviderTarget(t *testing.T) {
 		},
 	}, 1)
 	msg := cmd().(ui.PlayerStatusMsg)
-	if msg.State == ui.PlayerStateError {
+	if msg.State == catalog.PlayerStateError {
 		t.Fatalf("StartTarget failed: %s", msg.LastLine)
 	}
 	if started.URL != "https://www.youtube.com/@LofiGirl/live" {
@@ -259,16 +259,16 @@ func TestPlaybackBridgeUsesYouTubeProviderTarget(t *testing.T) {
 
 func TestMapPlayerEventYouTubeFailures(t *testing.T) {
 	for _, tc := range []struct {
-		failure player.Failure
-		want    ui.PlayerFailure
+		failure catalog.PlayerFailure
+		want    catalog.PlayerFailure
 	}{
-		{player.FailureVOD, ui.PlayerFailureVOD},
-		{player.FailureBotCheck, ui.PlayerFailureBotCheck},
-		{player.FailureLoginRequired, ui.PlayerFailureLoginRequired},
+		{catalog.PlayerFailureVOD, catalog.PlayerFailureVOD},
+		{catalog.PlayerFailureBotCheck, catalog.PlayerFailureBotCheck},
+		{catalog.PlayerFailureLoginRequired, catalog.PlayerFailureLoginRequired},
 	} {
 		msg := mapPlayerEvent(player.Event{
 			Generation: 2,
-			State:      player.StateError,
+			State:      catalog.PlayerStateError,
 			Login:      "youtube:AbCdEf",
 			Failure:    tc.failure,
 			LastLine:   "detail line",

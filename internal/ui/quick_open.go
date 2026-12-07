@@ -25,28 +25,52 @@ type quickOpenState struct {
 	cursor int
 }
 
-// quickOpenKind classifica cada resultado do seletor.
-type quickOpenKind int
+// quickOpenTarget é o que uma linha do seletor abre: canal, categoria ou ação.
+//
+//sumtype:decl
+type quickOpenTarget interface {
+	// rank desempata pontuações iguais: favorito, recente, categoria, ação.
+	rank() int
+	typeKey() string
+}
 
-const (
-	quickFavorite quickOpenKind = iota
-	quickRecent
-	quickCategory
-	quickAction
-)
+type quickChannel struct {
+	channel  catalog.Channel
+	favorite bool
+}
 
-// quickOpenItem é uma linha do seletor com tipo, texto de busca, pontuação e o
-// alvo canal, categoria ou ação.
+type quickCategory struct{ category catalog.Category }
+
+type quickAction struct {
+	id       actionID
+	keyLabel string
+}
+
+func (t quickChannel) rank() int {
+	if t.favorite {
+		return 0
+	}
+	return 1
+}
+func (quickCategory) rank() int { return 2 }
+func (quickAction) rank() int   { return 3 }
+
+func (t quickChannel) typeKey() string {
+	if t.favorite {
+		return "quick_open.type.favorite"
+	}
+	return "quick_open.type.recent"
+}
+func (quickCategory) typeKey() string { return "quick_open.type.category" }
+func (quickAction) typeKey() string   { return "quick_open.type.action" }
+
+// quickOpenItem é uma linha do seletor com texto de busca, pontuação e alvo.
 type quickOpenItem struct {
-	Kind        quickOpenKind
 	Label       string
 	FoldedLabel string
 	Platform    string
 	Score       int
-	Channel     *catalog.Channel
-	Category    *catalog.Category
-	Action      actionID
-	KeyLabel    string
+	Target      quickOpenTarget
 }
 
 // foldForFuzzy normaliza para comparação em minúsculas e sem acentos comuns.
@@ -186,40 +210,27 @@ func (m Model) confirmQuickOpen() (tea.Model, tea.Cmd) {
 		if q == "" {
 			return m, nil
 		}
-		return m.revealListForQuickOpen().startSearchClosingPreview(q)
+		return m.revealListForQuickOpen().closingPreview(func(m Model) (tea.Model, tea.Cmd) {
+			return m.startSearch(q)
+		})
 	}
 	if m.list.quickOpen.cursor < 0 || m.list.quickOpen.cursor >= len(items) {
 		m.list.quickOpen.cursor = 0
 	}
 	item := items[m.list.quickOpen.cursor]
 	m = m.closeQuickOpen()
-	switch item.Kind {
-	case quickFavorite, quickRecent:
-		if item.Channel == nil {
-			return m, nil
-		}
-		ch := *item.Channel
-		m = m.revealListForQuickOpen()
-		var cmds []tea.Cmd
-		if m.previewOpen() {
-			if stop := m.closePreview(); stop != nil {
-				cmds = append(cmds, stop)
-			}
-		}
-		m.list.enters++
-		next, cmd := m.applyChannelSelected(ChannelSelectedMsg{Channel: ch, Enter: m.list.enters})
-		m = next.(Model)
-		if cmd != nil {
-			cmds = append(cmds, cmd)
-		}
-		return m, tea.Sequence(cmds...)
+	switch target := item.Target.(type) {
+	case quickChannel:
+		return m.revealListForQuickOpen().closingPreview(func(m Model) (tea.Model, tea.Cmd) {
+			m.list.enters++
+			return m.applyChannelSelected(ChannelSelectedMsg{Channel: target.channel, Enter: m.list.enters})
+		})
 	case quickCategory:
-		if item.Category == nil {
-			return m, nil
-		}
-		return m.revealListForQuickOpen().openQuickCategoryClosingPreview(*item.Category, item.Platform)
+		return m.revealListForQuickOpen().closingPreview(func(m Model) (tea.Model, tea.Cmd) {
+			return m.openQuickCategory(target.category, item.Platform)
+		})
 	case quickAction:
-		return m.fireQuickAction(item.Action)
+		return m.fireQuickAction(target.id)
 	}
 	return m, nil
 }
@@ -232,34 +243,14 @@ func (m Model) revealListForQuickOpen() Model {
 	return m
 }
 
-func (m Model) startSearchClosingPreview(q string) (tea.Model, tea.Cmd) {
-	var cmds []tea.Cmd
+// closingPreview fecha a prévia aberta, se houver, antes de aplicar next.
+func (m Model) closingPreview(next func(Model) (tea.Model, tea.Cmd)) (tea.Model, tea.Cmd) {
+	var stop tea.Cmd
 	if m.previewOpen() {
-		if stop := m.closePreview(); stop != nil {
-			cmds = append(cmds, stop)
-		}
+		stop = m.closePreview()
 	}
-	next, cmd := m.startSearch(q)
-	m = next.(Model)
-	if cmd != nil {
-		cmds = append(cmds, cmd)
-	}
-	return m, tea.Sequence(cmds...)
-}
-
-func (m Model) openQuickCategoryClosingPreview(cat catalog.Category, plat string) (tea.Model, tea.Cmd) {
-	var cmds []tea.Cmd
-	if m.previewOpen() {
-		if stop := m.closePreview(); stop != nil {
-			cmds = append(cmds, stop)
-		}
-	}
-	next, cmd := m.openQuickCategory(cat, plat)
-	m = next.(Model)
-	if cmd != nil {
-		cmds = append(cmds, cmd)
-	}
-	return m, tea.Sequence(cmds...)
+	model, cmd := next(m)
+	return model, tea.Sequence(stop, cmd)
 }
 
 // openQuickCategory abre a categoria. Se for de outra plataforma, troca o
@@ -269,7 +260,6 @@ func (m Model) openQuickCategory(cat catalog.Category, plat string) (tea.Model, 
 	if plat == "" {
 		plat = m.ListPlatform()
 	}
-	var cmds []tea.Cmd
 	if plat != m.ListPlatform() {
 		c := m.catalogOf(plat)
 		if c.browser == nil && c.searcher == nil {
@@ -299,26 +289,6 @@ func (m Model) openQuickCategory(cat catalog.Category, plat string) (tea.Model, 
 	}
 	m.setFocus(FocusList)
 	selected := cat
-	if m.browser == nil {
-		m.list.selectedCategory = &selected
-		m.list.mode = ModeChannels
-		m.list.channels = nil
-		m.list.filter = ""
-		m.list.filtering = false
-		m.list.search.active = false
-		m.clearHighlight()
-		m.list.focusResults = true
-		m.list.nextCursor = ""
-		m.list.hasMore = false
-		m.clearStaleStatusErrors()
-		m.list.loading = false
-		return m, tea.Batch(append(cmds, func() tea.Msg {
-			return CategorySelectedMsg{Category: selected}
-		})...)
-	}
-	m.list.tracker.cancelActive()
-	m.list.generation++
-	m.list.search = searchState{}
 	m.list.selectedCategory = &selected
 	m.list.mode = ModeChannels
 	m.list.channels = nil
@@ -330,9 +300,15 @@ func (m Model) openQuickCategory(cat catalog.Category, plat string) (tea.Model, 
 	m.list.nextCursor = ""
 	m.list.hasMore = false
 	m.clearStaleStatusErrors()
+	if m.browser == nil {
+		m.list.loading = false
+		return m, func() tea.Msg { return CategorySelectedMsg{Category: selected} }
+	}
+	m.list.tracker.cancelActive()
+	m.list.generation++
+	m.list.search = searchState{}
 	m.list.loading = true
-	cmds = append(cmds, m.fetchChannelsCmd(m.list.generation, selected, "", false))
-	return m, tea.Batch(cmds...)
+	return m, m.fetchChannelsCmd(m.list.generation, selected, "", false)
 }
 
 // fireQuickAction executa uma ação do registro escolhida no seletor pelo mesmo
@@ -418,12 +394,11 @@ func (m Model) quickOpenItems() []quickOpenItem {
 		if !ok {
 			continue
 		}
-		c := ch
 		key := channelQuickKey(ch)
 		favSeen[key] = true
 		items = append(items, quickOpenItem{
-			Kind: quickFavorite, Label: label, FoldedLabel: foldForFuzzy(label),
-			Platform: ch.CanonicalPlatform(), Score: score, Channel: &c,
+			Label: label, FoldedLabel: foldForFuzzy(label),
+			Platform: ch.CanonicalPlatform(), Score: score, Target: quickChannel{channel: ch, favorite: true},
 		})
 	}
 	for _, ch := range m.listRecents() {
@@ -436,10 +411,9 @@ func (m Model) quickOpenItems() []quickOpenItem {
 		if !ok {
 			continue
 		}
-		c := ch
 		items = append(items, quickOpenItem{
-			Kind: quickRecent, Label: label, FoldedLabel: foldForFuzzy(label),
-			Platform: ch.CanonicalPlatform(), Score: score, Channel: &c,
+			Label: label, FoldedLabel: foldForFuzzy(label),
+			Platform: ch.CanonicalPlatform(), Score: score, Target: quickChannel{channel: ch},
 		})
 	}
 
@@ -458,11 +432,10 @@ func (m Model) quickOpenItems() []quickOpenItem {
 		if !ok {
 			continue
 		}
-		c := cat
 		catSeen[key] = true
 		items = append(items, quickOpenItem{
-			Kind: quickCategory, Label: label, FoldedLabel: foldForFuzzy(label),
-			Platform: listPlat, Score: score, Category: &c,
+			Label: label, FoldedLabel: foldForFuzzy(label),
+			Platform: listPlat, Score: score, Target: quickCategory{cat},
 		})
 	}
 	for _, saved := range m.list.favoriteCategories {
@@ -484,8 +457,8 @@ func (m Model) quickOpenItems() []quickOpenItem {
 		}
 		catSeen[key] = true
 		items = append(items, quickOpenItem{
-			Kind: quickCategory, Label: label, FoldedLabel: foldForFuzzy(label),
-			Platform: plat, Score: score, Category: &c,
+			Label: label, FoldedLabel: foldForFuzzy(label),
+			Platform: plat, Score: score, Target: quickCategory{c},
 		})
 	}
 
@@ -508,8 +481,8 @@ func (m Model) quickOpenItems() []quickOpenItem {
 			}
 		}
 		items = append(items, quickOpenItem{
-			Kind: quickAction, Label: label, FoldedLabel: foldForFuzzy(label), Score: score,
-			Action: a.ID, KeyLabel: keyLabel(keys[0], m.catalog),
+			Label: label, FoldedLabel: foldForFuzzy(label), Score: score,
+			Target: quickAction{id: a.ID, keyLabel: keyLabel(keys[0], m.catalog)},
 		})
 	}
 
@@ -517,7 +490,7 @@ func (m Model) quickOpenItems() []quickOpenItem {
 		if c := cmp.Compare(b.Score, a.Score); c != 0 {
 			return c
 		}
-		if c := cmp.Compare(int(a.Kind), int(b.Kind)); c != 0 {
+		if c := cmp.Compare(a.Target.rank(), b.Target.rank()); c != 0 {
 			return c
 		}
 		return strings.Compare(a.FoldedLabel, b.FoldedLabel)
@@ -675,16 +648,16 @@ func (m Model) renderQuickOpenLines(maxWidth int) []string {
 // formatQuickOpenRow corta o rótulo antes do sufixo da tecla ou da plataforma,
 // para o corte cair no texto e nunca na tecla efetiva.
 func (m Model) formatQuickOpenRow(it quickOpenItem, marker string, maxWidth int) string {
-	typeLabel := m.t(quickOpenTypeKey(it.Kind))
+	typeLabel := m.t(it.Target.typeKey())
 	label := sanitizeScreenText(it.Label)
 	body := typeLabel + " · " + label
 	suffix := ""
-	switch it.Kind {
+	switch target := it.Target.(type) {
 	case quickAction:
-		if it.KeyLabel != "" {
-			suffix = "  " + it.KeyLabel
+		if target.keyLabel != "" {
+			suffix = "  " + target.keyLabel
 		}
-	default:
+	case quickChannel, quickCategory:
 		// A plataforma desconhecida vem do arquivo de estado como texto livre.
 		// Ela passa pela mesma limpeza do rótulo antes de medir e de concatenar,
 		// e é cortada para deixar ao menos uma célula ao rótulo.
@@ -699,17 +672,4 @@ func (m Model) formatQuickOpenRow(it quickOpenItem, marker string, maxWidth int)
 		room = 1
 	}
 	return marker + TruncateVisual(body, room) + suffix
-}
-
-func quickOpenTypeKey(k quickOpenKind) string {
-	switch k {
-	case quickFavorite:
-		return "quick_open.type.favorite"
-	case quickRecent:
-		return "quick_open.type.recent"
-	case quickCategory:
-		return "quick_open.type.category"
-	default:
-		return "quick_open.type.action"
-	}
 }

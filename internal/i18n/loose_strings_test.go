@@ -313,7 +313,7 @@ var allowedExceptions = map[string]bool{
 	"[info]": true,
 	// Streamlink stream name; the quality menu shows quality.audio_only for it.
 	"audio_only": true,
-	// Player failure classes (mirror internal/player.Failure)
+	// Player failure classes (catalog.PlayerFailure)
 	"offline":            true,
 	"network":            true,
 	"timeout":            true,

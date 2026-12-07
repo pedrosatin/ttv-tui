@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -89,7 +91,7 @@ func TestCenarioCategoriaSobreErro(t *testing.T) {
 				if persisted {
 					m.store = &feedbackStore{}
 				}
-				m.player.state, m.player.failure = PlayerStateError, PlayerFailureNetwork
+				m.player.state, m.player.failure = catalog.PlayerStateError, catalog.PlayerFailureNetwork
 				name := m.VisibleItems()[m.list.highlightIndex].Category.Name
 				for _, key := range []string{"categories.pinned", "categories.unpinned"} {
 					m = play(t, m, "f")

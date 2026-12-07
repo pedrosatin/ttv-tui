@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -436,13 +438,14 @@ func previewOverlayRect(panel HostPanel) (row, col, rows, cols int, ok bool) {
 // window draws the video over these cells, the text is no longer seen.
 func (m Model) hostedIdleText() string {
 	switch m.player.state {
-	case PlayerStateStarting:
+	case catalog.PlayerStateStarting:
 		if label := m.playerLabel(); label != "" {
 			return fmt.Sprintf(m.t("video.hosted_opening"), sanitizeScreenText(label))
 		}
 		return m.t("player.starting")
-	case PlayerStatePlaying, PlayerStatePaused, PlayerStateBreak:
+	case catalog.PlayerStatePlaying, catalog.PlayerStatePaused, catalog.PlayerStateBreak:
 		return ""
+	case catalog.PlayerStateNone, catalog.PlayerStateError, catalog.PlayerStateEnded:
 	}
 	switch m.preview.state {
 	case PreviewStateStarting:
@@ -452,6 +455,7 @@ func (m Model) hostedIdleText() string {
 		return m.t("preview.starting")
 	case PreviewStatePlaying, PreviewStateBreak:
 		return ""
+	case PreviewStateClosed, PreviewStateOffline, PreviewStateFailed, PreviewStateEnded:
 	}
 	it, ok := m.HighlightedItem()
 	switch {

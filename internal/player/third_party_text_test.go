@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // Os nomes de canal que a auditoria usou para disparar o rollback: cada um
@@ -30,21 +32,21 @@ func TestClassifyLineIgnoresThirdPartyText(t *testing.T) {
 	cases := []struct {
 		name string
 		line string
-		want Failure
+		want catalog.PlayerFailure
 	}{
-		{"eco da URL em info", "[cli][info] Found matching plugin twitch for URL https://www.twitch.tv/keyerror", FailureNone},
-		{"eco da URL Kick em info", "[cli][info] Found matching plugin kick for URL https://kick.com/keyerror", FailureNone},
-		{"debug com nome de exceção", "[plugins.twitch][debug] KeyError: 'x' while reading the channel", FailureNone},
-		{"info que cita offline", "[plugins.kick][info] channel is offline? keyerror", FailureNone},
-		{"login em linha de erro", "error: something failed for https://www.twitch.tv/xtypeerrorx", FailureNone},
-		{"nome em minúsculas com dois-pontos", "error: keyerror: not a python exception", FailureNone},
-		{"nome sozinho sem traceback", "KeyError", FailureNone},
-		{"exceção no formato do Python", "KeyError: 'data'", FailureStreamlinkBroken},
-		{"exceção qualificada", "streamlink.exceptions.PluginError: Unable to parse manifest", FailureStreamlinkBroken},
-		{"exceção derivada", "streamlink.exceptions.FatalPluginError: gone", FailureStreamlinkBroken},
-		{"exceção em linha de erro", "[plugins.twitch][error] TypeError: 'NoneType' object is not subscriptable", FailureStreamlinkBroken},
-		{"warning conta", "[stream.hls][warning] Reloading failed: Unable to open URL: https://x/p.m3u8 (404 Client Error: Not Found for url: https://x/p.m3u8)", FailureNetwork},
-		{"offline com eco da exceção no nome", "error: No playable streams found on this URL: https://www.twitch.tv/keyerror", FailureOffline},
+		{"eco da URL em info", "[cli][info] Found matching plugin twitch for URL https://www.twitch.tv/keyerror", catalog.PlayerFailureNone},
+		{"eco da URL Kick em info", "[cli][info] Found matching plugin kick for URL https://kick.com/keyerror", catalog.PlayerFailureNone},
+		{"debug com nome de exceção", "[plugins.twitch][debug] KeyError: 'x' while reading the channel", catalog.PlayerFailureNone},
+		{"info que cita offline", "[plugins.kick][info] channel is offline? keyerror", catalog.PlayerFailureNone},
+		{"login em linha de erro", "error: something failed for https://www.twitch.tv/xtypeerrorx", catalog.PlayerFailureNone},
+		{"nome em minúsculas com dois-pontos", "error: keyerror: not a python exception", catalog.PlayerFailureNone},
+		{"nome sozinho sem traceback", "KeyError", catalog.PlayerFailureNone},
+		{"exceção no formato do Python", "KeyError: 'data'", catalog.PlayerFailureStreamlinkBroken},
+		{"exceção qualificada", "streamlink.exceptions.PluginError: Unable to parse manifest", catalog.PlayerFailureStreamlinkBroken},
+		{"exceção derivada", "streamlink.exceptions.FatalPluginError: gone", catalog.PlayerFailureStreamlinkBroken},
+		{"exceção em linha de erro", "[plugins.twitch][error] TypeError: 'NoneType' object is not subscriptable", catalog.PlayerFailureStreamlinkBroken},
+		{"warning conta", "[stream.hls][warning] Reloading failed: Unable to open URL: https://x/p.m3u8 (404 Client Error: Not Found for url: https://x/p.m3u8)", catalog.PlayerFailureNetwork},
+		{"offline com eco da exceção no nome", "error: No playable streams found on this URL: https://www.twitch.tv/keyerror", catalog.PlayerFailureOffline},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -61,24 +63,24 @@ func TestClassifyTargetLineMasksTarget(t *testing.T) {
 		name   string
 		target Target
 		line   string
-		want   Failure
+		want   catalog.PlayerFailure
 	}{
 		{"URL alvo com exceção no formato do Python", Target{URL: "https://example.com/KeyError:x.m3u8"},
-			"error: something failed for https://example.com/KeyError:x.m3u8", FailureNone},
+			"error: something failed for https://example.com/KeyError:x.m3u8", catalog.PlayerFailureNone},
 		{"URL alvo com outra caixa", Target{URL: "https://example.com/KeyError:x.m3u8"},
-			"error: something failed for HTTPS://EXAMPLE.COM/KeyError:x.m3u8", FailureNone},
+			"error: something failed for HTTPS://EXAMPLE.COM/KeyError:x.m3u8", catalog.PlayerFailureNone},
 		{"identidade num caminho de API", kick,
-			"error: Error while querying Kick API for /api/v2/channels/KeyError:x", FailureNone},
+			"error: Error while querying Kick API for /api/v2/channels/KeyError:x", catalog.PlayerFailureNone},
 		{"identidade num repr do Python", Target{URL: "https://www.twitch.tv/x", Label: "TypeError:"},
-			"error: plugin failed with 'TypeError:'", FailureNone},
+			"error: plugin failed with 'TypeError:'", catalog.PlayerFailureNone},
 		// A identidade solta no texto não é trocada: um login "streams" não pode
 		// apagar a frase de offline.
 		{"identidade que é palavra da frase", testTarget("streams"),
-			"error: No playable streams found on this URL: https://www.twitch.tv/streams", FailureOffline},
+			"error: No playable streams found on this URL: https://www.twitch.tv/streams", catalog.PlayerFailureOffline},
 		{"identidade que é palavra da frase de rede", testTarget("open"),
-			"error: Unable to open URL: https://gql.twitch.tv/gql (Max retries exceeded)", FailureNetwork},
+			"error: Unable to open URL: https://gql.twitch.tv/gql (Max retries exceeded)", catalog.PlayerFailureNetwork},
 		{"exceção real ao lado da URL alvo", testTarget("keyerror"),
-			"KeyError: 'https://www.twitch.tv/keyerror'", FailureStreamlinkBroken},
+			"KeyError: 'https://www.twitch.tv/keyerror'", catalog.PlayerFailureStreamlinkBroken},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -101,7 +103,7 @@ func TestEchoedTargetOfflineIsOffline(t *testing.T) {
 				t.Fatalf("Start: %v", err)
 			}
 			ev := waitError(t, mgr, gen, 5*time.Second)
-			if ev.Failure != FailureOffline {
+			if ev.Failure != catalog.PlayerFailureOffline {
 				t.Fatalf("Failure = %q (line %q), want offline", ev.Failure, ev.LastLine)
 			}
 		})
@@ -118,7 +120,7 @@ func TestEchoedTargetWithExitZeroEnds(t *testing.T) {
 				t.Fatalf("Start: %v", err)
 			}
 			ev := waitTerminal(t, mgr, gen, 5*time.Second)
-			if ev.State != StateEnded || ev.Failure != FailureNone {
+			if ev.State != catalog.PlayerStateEnded || ev.Failure != catalog.PlayerFailureNone {
 				t.Fatalf("state = %s, failure = %q (line %q); want ended without failure", ev.State, ev.Failure, ev.LastLine)
 			}
 		})
@@ -132,7 +134,7 @@ func TestLaterFatalLineReplacesWeakerClass(t *testing.T) {
 		t.Fatalf("Start: %v", err)
 	}
 	ev := waitError(t, mgr, gen, 5*time.Second)
-	if ev.Failure != FailureOffline {
+	if ev.Failure != catalog.PlayerFailureOffline {
 		t.Fatalf("Failure = %q (line %q), want offline", ev.Failure, ev.LastLine)
 	}
 	if !strings.Contains(ev.LastLine, "No playable streams found") {
@@ -145,12 +147,12 @@ func TestLaterFatalLineReplacesWeakerClass(t *testing.T) {
 func TestRealTracebackBlamesTheBuild(t *testing.T) {
 	cases := []struct {
 		mode  string
-		want  Failure
-		state State
+		want  catalog.PlayerFailure
+		state catalog.PlayerState
 	}{
-		{"traceback-exit0", FailureStreamlinkBroken, StateError},
-		{"traceback-bare-exit0", FailureStreamlinkBroken, StateError},
-		{"bare-name-exit0", FailureNone, StateEnded},
+		{"traceback-exit0", catalog.PlayerFailureStreamlinkBroken, catalog.PlayerStateError},
+		{"traceback-bare-exit0", catalog.PlayerFailureStreamlinkBroken, catalog.PlayerStateError},
+		{"bare-name-exit0", catalog.PlayerFailureNone, catalog.PlayerStateEnded},
 	}
 	for _, c := range cases {
 		t.Run(c.mode, func(t *testing.T) {
@@ -163,7 +165,7 @@ func TestRealTracebackBlamesTheBuild(t *testing.T) {
 			if ev.State != c.state || ev.Failure != c.want {
 				t.Fatalf("state = %s, failure = %q (line %q); want %s, %q", ev.State, ev.Failure, ev.LastLine, c.state, c.want)
 			}
-			if c.want == FailureStreamlinkBroken && !strings.Contains(ev.LastLine, "KeyError") {
+			if c.want == catalog.PlayerFailureStreamlinkBroken && !strings.Contains(ev.LastLine, "KeyError") {
 				t.Fatalf("LastLine = %q, want the exception line", ev.LastLine)
 			}
 		})
@@ -179,7 +181,7 @@ func TestStartValidationErrorDoesNotBlameTheBuild(t *testing.T) {
 			if err == nil {
 				t.Fatal("Start must reject the URL")
 			}
-			if got := FailureOf(err); got != FailureUnknown {
+			if got := FailureOf(err); got != catalog.PlayerFailureUnknown {
 				t.Fatalf("FailureOf(%v) = %q, want unknown", err, got)
 			}
 		})
@@ -190,14 +192,14 @@ func TestFailureOfClassifiesOnlyTypes(t *testing.T) {
 	cases := []struct {
 		name string
 		err  error
-		want Failure
+		want catalog.PlayerFailure
 	}{
-		{"texto com nome de exceção", errors.New("player: invalid stream URL: KeyError: x"), FailureUnknown},
-		{"texto com offline", errors.New("player: No playable streams found"), FailureUnknown},
-		{"texto com exec format error", errors.New("player: exec format error"), FailureUnknown},
-		{"exec com formato inválido", &ExecError{Err: &os.PathError{Op: "fork/exec", Path: "/x/AppRun", Err: syscall.ENOEXEC}}, FailureStreamlinkBroken},
-		{"exec embrulhado", fmt.Errorf("start: %w", &ExecError{Err: &os.PathError{Op: "fork/exec", Path: "/x/AppRun", Err: syscall.ENOEXEC}}), FailureStreamlinkBroken},
-		{"exec sem permissão", &ExecError{Err: &os.PathError{Op: "fork/exec", Path: "/x/AppRun", Err: syscall.EACCES}}, FailureUnknown},
+		{"texto com nome de exceção", errors.New("player: invalid stream URL: KeyError: x"), catalog.PlayerFailureUnknown},
+		{"texto com offline", errors.New("player: No playable streams found"), catalog.PlayerFailureUnknown},
+		{"texto com exec format error", errors.New("player: exec format error"), catalog.PlayerFailureUnknown},
+		{"exec com formato inválido", &ExecError{Err: &os.PathError{Op: "fork/exec", Path: "/x/AppRun", Err: syscall.ENOEXEC}}, catalog.PlayerFailureStreamlinkBroken},
+		{"exec embrulhado", fmt.Errorf("start: %w", &ExecError{Err: &os.PathError{Op: "fork/exec", Path: "/x/AppRun", Err: syscall.ENOEXEC}}), catalog.PlayerFailureStreamlinkBroken},
+		{"exec sem permissão", &ExecError{Err: &os.PathError{Op: "fork/exec", Path: "/x/AppRun", Err: syscall.EACCES}}, catalog.PlayerFailureUnknown},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -230,7 +232,7 @@ func TestExecFormatErrorBlamesTheBuild(t *testing.T) {
 	if !errors.As(err, &execErr) {
 		t.Fatalf("Start error = %v, want *ExecError", err)
 	}
-	if got := FailureOf(err); got != FailureStreamlinkBroken {
+	if got := FailureOf(err); got != catalog.PlayerFailureStreamlinkBroken {
 		t.Fatalf("FailureOf(%v) = %q, want streamlink_broken", err, got)
 	}
 }
@@ -239,7 +241,7 @@ func TestExecFormatErrorBlamesTheBuild(t *testing.T) {
 // de outra linha não abre.
 func TestEmbeddedAdHoldTextDoesNotOpenInterval(t *testing.T) {
 	states, _ := feedLines([]string{"[stream.hls][info] Filtering out segments and pausing stream output"})
-	if fmt.Sprint(states) != fmt.Sprint([]State{StateBreak}) {
+	if fmt.Sprint(states) != fmt.Sprint([]catalog.PlayerState{catalog.PlayerStateBreak}) {
 		t.Fatalf("states = %v, want [break]", states)
 	}
 	for _, line := range []string{
@@ -249,7 +251,7 @@ func TestEmbeddedAdHoldTextDoesNotOpenInterval(t *testing.T) {
 	} {
 		states, _ := feedLines([]string{line})
 		for _, st := range states {
-			if st == StateBreak {
+			if st == catalog.PlayerStateBreak {
 				t.Fatalf("line %q opened the interval (states %v)", line, states)
 			}
 		}
@@ -263,7 +265,7 @@ func waitTerminal(t *testing.T, mgr *Manager, gen uint64, timeout time.Duration)
 	for {
 		select {
 		case ev := <-mgr.Events():
-			if ev.Generation == gen && (ev.State == StateEnded || ev.State == StateError) {
+			if ev.Generation == gen && (ev.State == catalog.PlayerStateEnded || ev.State == catalog.PlayerStateError) {
 				return ev
 			}
 		case <-deadline:

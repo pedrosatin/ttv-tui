@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -421,7 +422,7 @@ func TestPlayingChannelIsLiveRegardlessOfStore(t *testing.T) {
 	)
 	m.player.login = "ESLCS"
 
-	for _, st := range []PlayerState{PlayerStatePlaying, PlayerStatePaused, PlayerStateBreak} {
+	for _, st := range []catalog.PlayerState{catalog.PlayerStatePlaying, catalog.PlayerStatePaused, catalog.PlayerStateBreak} {
 		m.player.state = st
 		items := m.VisibleItems()
 		if len(items) != 1 || items[0].Availability != catalog.AvailabilityLive {
@@ -437,7 +438,7 @@ func TestPlayingChannelIsLiveRegardlessOfStore(t *testing.T) {
 	}
 
 	// Once the player is gone the stored evidence is back in charge.
-	m.player.state = PlayerStateEnded
+	m.player.state = catalog.PlayerStateEnded
 	if items := m.VisibleItems(); !items[0].Offline() {
 		t.Fatalf("after playback ends availability = %v, want stored offline", items[0].Availability)
 	}
@@ -569,7 +570,7 @@ func TestAvailabilityLabelsFitIn120And80Columns(t *testing.T) {
 		)
 		m.chat.panel.channel = "eslcs"
 		m.player.login = "eslcs"
-		m.player.state = PlayerStatePlaying
+		m.player.state = catalog.PlayerStatePlaying
 		unverified := cat.T("channels.unverified_tag")
 		live := cat.T("channels.live_compact")
 

@@ -2,8 +2,9 @@ package ui
 
 import (
 	"context"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"

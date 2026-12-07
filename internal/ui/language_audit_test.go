@@ -2,10 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -159,24 +160,24 @@ func TestStatusBarResolvesSameKeysInBothLanguages(t *testing.T) {
 		layoutScenario("layout list", 2, "list"),
 		layoutScenario("layout focus", 3, "focus"),
 		{"window notice and volume", func(t *testing.T, lang string, classic bool) Model {
-			return auditSend(auditPlaying(t, lang, 200), PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 80})
+			return auditSend(auditPlaying(t, lang, 200), PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 80})
 		}, func() []expectKey {
 			return []expectKey{ek("player.window_notice"), ek("player.vol", 80), ek("player.playing", "gaules")}
 		}},
 		{"paused", func(t *testing.T, lang string, classic bool) Model {
-			m := auditSend(auditPlaying(t, lang, 200), PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 80})
-			return auditSend(m, PlayerStatusMsg{Generation: 1, State: PlayerStatePaused, Login: "gaules", Volume: 80})
+			m := auditSend(auditPlaying(t, lang, 200), PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 80})
+			return auditSend(m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePaused, Login: "gaules", Volume: 80})
 		}, func() []expectKey {
 			return []expectKey{ek("player.paused", "gaules"), ek("player.vol", 80)}
 		}},
 		{"commercial break", func(t *testing.T, lang string, classic bool) Model {
-			m := auditSend(auditPlaying(t, lang, 200), PlayerStatusMsg{Generation: 1, State: PlayerStatePaused, Login: "gaules", Volume: 80})
-			return auditSend(m, PlayerStatusMsg{Generation: 1, State: PlayerStateBreak, Login: "gaules", Volume: 80, BreakElapsed: 0})
+			m := auditSend(auditPlaying(t, lang, 200), PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePaused, Login: "gaules", Volume: 80})
+			return auditSend(m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStateBreak, Login: "gaules", Volume: 80, BreakElapsed: 0})
 		}, func() []expectKey {
 			return []expectKey{ek("player.break", 0), ek("player.vol", 80)}
 		}},
 		{"mpv keys warning", func(t *testing.T, lang string, classic bool) Model {
-			return auditSend(auditPlaying(t, lang, 200), PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100, InputConfFailed: true})
+			return auditSend(auditPlaying(t, lang, 200), PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100, InputConfFailed: true})
 		}, func() []expectKey {
 			return []expectKey{ek("player.warn.input_conf")}
 		}},
@@ -205,15 +206,15 @@ func TestStatusBarResolvesSameKeysInBothLanguages(t *testing.T) {
 			return auditSend(auditModel(t, lang, 200, classic), tea.KeyMsg{Type: tea.KeyCtrlC})
 		}, func() []expectKey { return []expectKey{ek("status.ctrl_c_hint")} }},
 	}
-	for _, failure := range []PlayerFailure{
-		PlayerFailureOffline, PlayerFailureNetwork, PlayerFailureTimeout,
-		PlayerFailureStreamlinkMissing, PlayerFailureMPVMissing, PlayerFailureUnknown,
+	for _, failure := range []catalog.PlayerFailure{
+		catalog.PlayerFailureOffline, catalog.PlayerFailureNetwork, catalog.PlayerFailureTimeout,
+		catalog.PlayerFailureStreamlinkMissing, catalog.PlayerFailureMPVMissing, catalog.PlayerFailureUnknown,
 	} {
 		scenarios = append(scenarios, scenario{
 			name: "player failure " + string(failure),
 			build: func(t *testing.T, lang string, classic bool) Model {
 				return auditSend(auditPlaying(t, lang, 200), PlayerStatusMsg{
-					Generation: 1, State: PlayerStateError, Login: "gaules", Failure: failure, LastLine: "raw tool line",
+					Generation: 1, State: catalog.PlayerStateError, Login: "gaules", Failure: failure, LastLine: "raw tool line",
 				})
 			},
 			want: func() []expectKey {
@@ -391,7 +392,7 @@ func TestPTBRLayoutTokenIsPortuguese(t *testing.T) {
 func TestPTBRLayoutTokenAndVolumeFitAt80Columns(t *testing.T) {
 	for presses, label := range map[int]string{1: "chat", 2: "lista", 3: "foco"} {
 		m := auditChannelOpen(t, i18n.LangPTBR, 80, true)
-		m = auditSend(m, PlayerStatusMsg{Generation: 1, State: PlayerStatePaused, Login: "gaules", Volume: 55})
+		m = auditSend(m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePaused, Login: "gaules", Volume: 55})
 		for i := 0; i < presses; i++ {
 			m = auditSend(m, tea.KeyMsg{Type: tea.KeyCtrlW})
 		}
