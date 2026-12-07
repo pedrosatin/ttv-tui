@@ -70,7 +70,7 @@ func setupTwoPanelModel(t *testing.T) (Model, *fakePlayback, *fakeChat) {
 	// Mark player playing at vol 85 and chat connected with messages.
 	updated, _ = m.Update(PlayerStatusMsg{
 		Generation: 1,
-		State:      PlayerStatePlaying,
+		State:      catalog.PlayerStatePlaying,
 		Login:      "gaules",
 		Volume:     85,
 	})
@@ -79,8 +79,8 @@ func setupTwoPanelModel(t *testing.T) (Model, *fakePlayback, *fakeChat) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      ChatStateConnected,
-		Messages: []ChatMessage{
+		State:      catalog.ChatStateConnected,
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: catalog.ChatMessageChat, ID: "1", User: "tribo1", DisplayName: "TriboOne", Body: "VAMO TRIBO!"},
 			{Generation: 1, Kind: catalog.ChatMessageChat, ID: "2", User: "tribo2", DisplayName: "TriboTwo", Body: "Que jogada absurda"},
 		},
@@ -294,8 +294,8 @@ func TestVisualTruncationUnicodeCJKAndEmojiNeverOverflowWidth(t *testing.T) {
 	updated, _ := m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      ChatStateConnected,
-		Messages: []ChatMessage{
+		State:      catalog.ChatStateConnected,
+		Messages: []catalog.ChatMessage{
 			{
 				Generation:  1,
 				Kind:        catalog.ChatMessageChat,
@@ -432,22 +432,22 @@ func TestIndependentStates_CtrlRPlayerErrorAndChatError(t *testing.T) {
 	if fc.stopped != 0 {
 		t.Fatalf("Ctrl+R must not stop chat; fc.stopped = %d", fc.stopped)
 	}
-	if m.PlayerState() != PlayerStatePlaying || m.ChatState() != ChatStateConnected {
+	if m.PlayerState() != catalog.PlayerStatePlaying || m.ChatState() != catalog.ChatStateConnected {
 		t.Fatalf("states after Ctrl+R: Player=%q Chat=%q", m.PlayerState(), m.ChatState())
 	}
 
 	// 2. Player error does not close or disconnect the chat.
 	updated, _ = m.Update(PlayerStatusMsg{
 		Generation: 1,
-		State:      PlayerStateError,
+		State:      catalog.PlayerStateError,
 		Login:      "gaules",
 		LastLine:   "streamlink exited with code 1",
 	})
 	m = updated.(Model)
-	if m.PlayerState() != PlayerStateError {
+	if m.PlayerState() != catalog.PlayerStateError {
 		t.Fatalf("PlayerState = %q, want error", m.PlayerState())
 	}
-	if m.ChatState() != ChatStateConnected || fc.stopped != 0 {
+	if m.ChatState() != catalog.ChatStateConnected || fc.stopped != 0 {
 		t.Fatalf("player error must not affect chat: ChatState=%q fc.stopped=%d", m.ChatState(), fc.stopped)
 	}
 	plain := ansi.Strip(m.View())
@@ -458,7 +458,7 @@ func TestIndependentStates_CtrlRPlayerErrorAndChatError(t *testing.T) {
 	// Restore player to playing, then trigger a chat error -> must not stop the player.
 	updated, _ = m.Update(PlayerStatusMsg{
 		Generation: 1,
-		State:      PlayerStatePlaying,
+		State:      catalog.PlayerStatePlaying,
 		Login:      "gaules",
 		Volume:     80,
 	})
@@ -467,14 +467,14 @@ func TestIndependentStates_CtrlRPlayerErrorAndChatError(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      ChatStateError,
+		State:      catalog.ChatStateError,
 		ErrText:    "TLS handshake timeout",
 	})
 	m = updated.(Model)
-	if m.ChatState() != ChatStateError {
+	if m.ChatState() != catalog.ChatStateError {
 		t.Fatalf("ChatState = %q, want error", m.ChatState())
 	}
-	if m.PlayerState() != PlayerStatePlaying || pb.stopped != 0 {
+	if m.PlayerState() != catalog.PlayerStatePlaying || pb.stopped != 0 {
 		t.Fatalf("chat error must not stop player: PlayerState=%q pb.stopped=%d", m.PlayerState(), pb.stopped)
 	}
 	plain = ansi.Strip(m.View())

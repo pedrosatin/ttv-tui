@@ -12,7 +12,7 @@ import (
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
-func giftNotice(id, community, recipient string) ChatMessage {
+func giftNotice(id, community, recipient string) catalog.ChatMessage {
 	item := userNotice("subgift", "Santa", "Santa gifted a sub to "+recipient, "")
 	item.ID, item.CommunityGiftID, item.GiftRecipient = id, community, recipient
 	return item
@@ -39,7 +39,7 @@ func TestCommunityGiftsUpdateInPlace(t *testing.T) {
 	if got := m.ChatMessages()[0].Body; !strings.Contains(got, "Santa") || !strings.Contains(got, "Alice") {
 		t.Fatal(got)
 	}
-	m = deliver(t, m, ChatMessage{Kind: catalog.ChatMessageChat, ID: "chat", Body: "between"})
+	m = deliver(t, m, catalog.ChatMessage{Kind: catalog.ChatMessageChat, ID: "chat", Body: "between"})
 	m = deliver(t, m, giftNotice("b", "community", "Bob"))
 	m = deliver(t, m, giftNotice("b", "community", "Bob"))
 	selected, ok := m.SelectedChatMessage()

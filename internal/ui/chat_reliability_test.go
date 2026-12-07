@@ -14,9 +14,9 @@ func TestReliableChatFailureStateAndDraft(t *testing.T) {
 		m, cat := rcLive(t, lang, &fakeChat{hasToken: true, username: "tester"}, 3)
 		m.width = 160
 		reason := "heartbeat timeout"
-		m.chat.panel.buf.Append(ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, Nonce: "pending", Body: "retry me", Self: true, Delivery: catalog.ChatDeliverySending})
-		m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: ChatStateReconnecting, ErrText: reason})
-		m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", SendUpdates: []ChatSendStatusUpdate{{Generation: 1, Channel: "gaules", Nonce: "pending", Body: "retry me", Status: catalog.ChatDeliveryDiscarded, Reason: catalog.ChatRejectTimeout}}})
+		m.chat.panel.buf.Append(catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, Nonce: "pending", Body: "retry me", Self: true, Delivery: catalog.ChatDeliverySending})
+		m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: catalog.ChatStateReconnecting, ErrText: reason})
+		m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", SendUpdates: []catalog.ChatSendStatusUpdate{{Generation: 1, Channel: "gaules", Nonce: "pending", Body: "retry me", Status: catalog.ChatDeliveryDiscarded, Reason: catalog.ChatRejectTimeout}}})
 		for _, text := range []string{m.chatStatusSummary(), ansi.Strip(m.StatusBar()), ansi.Strip(strings.Join(m.renderChatLines(12, 160), "\n"))} {
 			if strings.Count(text, reason) != 1 || strings.Contains(text, cat.T("chat.state.connected")) {
 				t.Fatalf("contradictory status: %s", text)
@@ -31,7 +31,7 @@ func TestReliableChatFailureStateAndDraft(t *testing.T) {
 			t.Fatal("lost failed draft")
 		}
 		m.chat.composeDraft = "new draft"
-		m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", SendUpdates: []ChatSendStatusUpdate{{Channel: "gaules", Body: "old draft", Status: catalog.ChatDeliveryDiscarded, Reason: catalog.ChatRejectConnectionLost}}})
+		m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", SendUpdates: []catalog.ChatSendStatusUpdate{{Channel: "gaules", Body: "old draft", Status: catalog.ChatDeliveryDiscarded, Reason: catalog.ChatRejectConnectionLost}}})
 		if m.chat.composeDraft != "new draft" {
 			t.Fatal("overwrote newer draft")
 		}
