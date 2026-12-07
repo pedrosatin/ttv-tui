@@ -6,6 +6,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // A reconnect keeps the channel, so what it discards must not be reported as a
@@ -34,7 +36,7 @@ func TestManager_ReconnectDiscardsPendingAsReconnected(t *testing.T) {
 		t.Fatalf("Join: %v", err)
 	}
 	waitConnected(t, mgr, gen1)
-	if _, err := mgr.Send(SendRequest{Generation: gen1, Channel: "gaules", Nonce: "a1", Body: "oi"}); err != nil {
+	if _, err := mgr.Send(catalog.ChatSendRequest{Generation: gen1, Channel: "gaules", Nonce: "a1", Body: "oi"}); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
 
@@ -52,7 +54,7 @@ wait:
 				if upd.Nonce != "a1" {
 					continue
 				}
-				if upd.Status != DeliveryDiscarded || upd.Reason != RejectReconnected {
+				if upd.Status != catalog.ChatDeliveryDiscarded || upd.Reason != catalog.ChatRejectReconnected {
 					t.Fatalf("update = %+v, want discarded/reconnected", upd)
 				}
 				break wait
@@ -63,11 +65,11 @@ wait:
 	}
 
 	// Composed before the reconnect, submitted after it.
-	upd, err := mgr.Send(SendRequest{Generation: gen1, Channel: "gaules", Nonce: "a2", Body: "tarde"})
+	upd, err := mgr.Send(catalog.ChatSendRequest{Generation: gen1, Channel: "gaules", Nonce: "a2", Body: "tarde"})
 	if !errors.Is(err, ErrChannelSwitched) {
 		t.Fatalf("late Send err = %v", err)
 	}
-	if upd.Generation != gen2 || upd.Reason != RejectReconnected {
+	if upd.Generation != gen2 || upd.Reason != catalog.ChatRejectReconnected {
 		t.Fatalf("late Send upd = %+v, want reconnected on generation %d", upd, gen2)
 	}
 }

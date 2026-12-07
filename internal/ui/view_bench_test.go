@@ -13,7 +13,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
-	"github.com/pedrosatin/ttv-tui/internal/chat"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
@@ -120,17 +119,15 @@ func benchHostedModel(tb testing.TB) Model {
 	m = benchKey(tb, m, "enter enter")
 	login := m.chat.panel.channel
 	m = benchRun(tb, m, func() tea.Msg {
-		return PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: login, Volume: 100}
+		return PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: login, Volume: 100}
 	})
 	gen := m.chat.panel.gen
-	m = benchRun(tb, m, func() tea.Msg {
-		return ChatEventMsg{Generation: gen, Channel: login, State: catalog.ChatStateConnected}
-	})
+	m = benchRun(tb, m, func() tea.Msg { return ChatEventMsg{Generation: gen, Channel: login, State: ChatStateConnected} })
 	bodies := []string{"KEKW que jogada 😂😂😂", "boa noite chat 👋", "🔥🔥🔥 GG", "alguém sabe a música? 🎵 tá muito boa essa", "PogChamp"}
-	msgs := make([]catalog.ChatMessage, 300)
+	msgs := make([]ChatMessage, 300)
 	for i := range msgs {
-		msgs[i] = catalog.ChatMessage{
-			Generation: gen, Kind: chat.MessageChat, ID: fmt.Sprintf("m%d", i),
+		msgs[i] = ChatMessage{
+			Generation: gen, Kind: catalog.ChatMessageChat, ID: fmt.Sprintf("m%d", i),
 			User: fmt.Sprintf("user%d", i), DisplayName: fmt.Sprintf("User%d", i), Body: bodies[i%len(bodies)],
 		}
 	}

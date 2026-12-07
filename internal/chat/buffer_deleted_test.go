@@ -1,17 +1,21 @@
 package chat
 
-import "testing"
+import (
+	"testing"
 
-func deletedFixture(t *testing.T) *Buffer {
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+)
+
+func deletedFixture(t *testing.T) *catalog.ChatBuffer {
 	t.Helper()
-	buf := NewBuffer(10, 4096)
+	buf := catalog.NewChatBuffer(10, 4096)
 	buf.SetGeneration(1)
-	for _, m := range []Message{
-		{Generation: 1, Kind: MessageChat, ID: "a1", User: "alice", DisplayName: "Alice", Body: "oi"},
-		{Generation: 1, Kind: MessageChat, ID: "x1", User: "xingador", DisplayName: "Xingador", Body: "primeira ofensa"},
-		{Generation: 1, Kind: MessageChat, ID: "x2", User: "xingador", DisplayName: "Xingador", Body: "segunda ofensa"},
-		{Generation: 1, Kind: MessageSystem, ID: "x3", User: "xingador", DisplayName: "Xingador", MsgID: "resub", Body: "resub com ofensa"},
-		{Generation: 1, Kind: MessageChat, ID: "b1", User: "bob", DisplayName: "Bob", Body: "tchau"},
+	for _, m := range []catalog.ChatMessage{
+		{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a1", User: "alice", DisplayName: "Alice", Body: "oi"},
+		{Generation: 1, Kind: catalog.ChatMessageChat, ID: "x1", User: "xingador", DisplayName: "Xingador", Body: "primeira ofensa"},
+		{Generation: 1, Kind: catalog.ChatMessageChat, ID: "x2", User: "xingador", DisplayName: "Xingador", Body: "segunda ofensa"},
+		{Generation: 1, Kind: catalog.ChatMessageSystem, ID: "x3", User: "xingador", DisplayName: "Xingador", MsgID: "resub", Body: "resub com ofensa"},
+		{Generation: 1, Kind: catalog.ChatMessageChat, ID: "b1", User: "bob", DisplayName: "Bob", Body: "tchau"},
 	} {
 		if !buf.Append(m) {
 			t.Fatalf("append %q refused", m.ID)
@@ -20,7 +24,7 @@ func deletedFixture(t *testing.T) *Buffer {
 	return buf
 }
 
-func deletedIDs(buf *Buffer) []string {
+func deletedIDs(buf *catalog.ChatBuffer) []string {
 	var ids []string
 	for _, m := range buf.Messages() {
 		if m.Deleted {
@@ -110,13 +114,13 @@ func TestBuffer_StaleGenerationMarksNothing(t *testing.T) {
 // other message: same limits, same eviction, same accounting.
 func TestBuffer_DeletedMessagesObeyTheLimits(t *testing.T) {
 	t.Run("lines", func(t *testing.T) {
-		buf := NewBuffer(3, 4096)
+		buf := catalog.NewChatBuffer(3, 4096)
 		buf.SetGeneration(1)
 		for _, id := range []string{"m1", "m2", "m3"} {
-			buf.Append(Message{Generation: 1, Kind: MessageChat, ID: id, User: "u", Body: "x"})
+			buf.Append(catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: id, User: "u", Body: "x"})
 		}
 		buf.ClearChat(1, "u")
-		buf.Append(Message{Generation: 1, Kind: MessageChat, ID: "m4", User: "v", Body: "x"})
+		buf.Append(catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "m4", User: "v", Body: "x"})
 
 		assertSameIDs(t, deletedIDs(buf), []string{"m2", "m3"})
 		if buf.Len() != 3 {
@@ -125,9 +129,9 @@ func TestBuffer_DeletedMessagesObeyTheLimits(t *testing.T) {
 	})
 
 	t.Run("bytes", func(t *testing.T) {
-		probe := Message{Generation: 1, Kind: MessageChat, ID: "m0", User: "u", Body: "0123456789"}
+		probe := catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "m0", User: "u", Body: "0123456789"}
 		limit := probe.ByteSize() * 2
-		buf := NewBuffer(100, limit)
+		buf := catalog.NewChatBuffer(100, limit)
 		buf.SetGeneration(1)
 		for _, id := range []string{"m1", "m2"} {
 			m := probe

@@ -10,12 +10,6 @@ import (
 	"github.com/pedrosatin/ttv-tui/internal/streamurl"
 )
 
-// Target is an alias for catalog.Stream.
-type Target = catalog.Stream
-
-// Chat is an alias for catalog.Chat.
-type Chat = catalog.Chat
-
 // Provider defines the interface implemented by streaming platforms.
 type Provider interface {
 	// ID returns the canonical platform identifier (e.g. "twitch", "kick", "youtube", "url").

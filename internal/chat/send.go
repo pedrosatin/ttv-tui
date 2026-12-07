@@ -29,87 +29,50 @@ var (
 	ErrInvalidChannel  = errors.New("chat: channel login outside the Twitch grammar")
 )
 
-// DeliveryStatus tracks the lifecycle of an outbound user message.
-type DeliveryStatus = catalog.ChatDeliveryStatus
-
-const (
-	DeliveryNone      = catalog.ChatDeliveryNone
-	DeliverySending   = catalog.ChatDeliverySending
-	DeliveryConfirmed = catalog.ChatDeliveryConfirmed
-	DeliveryRejected  = catalog.ChatDeliveryRejected
-	DeliveryDiscarded = catalog.ChatDeliveryDiscarded
-)
-
-// RejectReason classifies why a sent or queued message was rejected or discarded.
-type RejectReason = catalog.ChatRejectReason
-
-const (
-	RejectTimeout         = catalog.ChatRejectTimeout
-	RejectConnectionLost  = catalog.ChatRejectConnectionLost
-	RejectNone            = catalog.ChatRejectNone
-	RejectSlowMode        = catalog.ChatRejectSlowMode
-	RejectFollowersOnly   = catalog.ChatRejectFollowersOnly
-	RejectSubsOnly        = catalog.ChatRejectSubsOnly
-	RejectEmoteOnly       = catalog.ChatRejectEmoteOnly
-	RejectR9K             = catalog.ChatRejectR9K
-	RejectRateLimited     = catalog.ChatRejectRateLimited
-	RejectUnauthenticated = catalog.ChatRejectUnauthenticated
-	RejectChannelSwitched = catalog.ChatRejectChannelSwitched
-	RejectReconnected     = catalog.ChatRejectReconnected
-	RejectBanned          = catalog.ChatRejectBanned
-	RejectOther           = catalog.ChatRejectOther
-)
-
-// SendRequest is an alias for catalog.ChatSendRequest.
-type SendRequest = catalog.ChatSendRequest
-
-// SendStatusUpdate is an alias for catalog.ChatSendStatusUpdate.
-type SendStatusUpdate = catalog.ChatSendStatusUpdate
-
 // ClassifyRejectNotice maps a Twitch IRC NOTICE msg-id or body to a structured
 // RejectReason if the NOTICE represents a message delivery rejection or auth failure.
-func ClassifyRejectNotice(msgID, body string) (RejectReason, bool) {
+func ClassifyRejectNotice(msgID, body string) (catalog.ChatRejectReason, bool) {
 	id := strings.ToLower(strings.TrimSpace(msgID))
 	switch {
 	case id == "msg_slowmode" || strings.HasPrefix(id, "msg_slow"):
-		return RejectSlowMode, true
+		return catalog.ChatRejectSlowMode, true
 	case id == "msg_followersonly" || id == "msg_followersonly_followed" || id == "msg_followersonly_zero" || strings.HasPrefix(id, "msg_followersonly"):
-		return RejectFollowersOnly, true
+		return catalog.ChatRejectFollowersOnly, true
 	case id == "msg_subsonly":
-		return RejectSubsOnly, true
+		return catalog.ChatRejectSubsOnly, true
 	case id == "msg_emoteonly":
-		return RejectEmoteOnly, true
+		return catalog.ChatRejectEmoteOnly, true
 	case id == "msg_r9k" || id == "msg_duplicate":
-		return RejectR9K, true
+		return catalog.ChatRejectR9K, true
 	case id == "msg_ratelimit" || id == "Category_msg_ratelimit":
-		return RejectRateLimited, true
+		return catalog.ChatRejectRateLimited, true
 	case id == "msg_banned" || id == "msg_suspended" || id == "msg_timedout" || id == "msg_channel_suspended":
-		return RejectBanned, true
+		return catalog.ChatRejectBanned, true
 	case id == "msg_requires_verified_phone_number" || id == "msg_verified_email" || id == "msg_facebook" || id == "no_permission" || id == "unrecognized_cmd":
-		return RejectOther, true
+		return catalog.ChatRejectOther, true
 	case strings.HasPrefix(id, "msg_"):
-		return RejectOther, true
+		return catalog.ChatRejectOther, true
 	}
 
 	if id != "" {
-		return RejectNone, false
+		return catalog.ChatRejectNone, false
 	}
 	lower := strings.ToLower(strings.TrimSpace(body))
 	switch {
 	case strings.Contains(lower, "login authentication failed") || strings.Contains(lower, "improperly formatted auth") || strings.Contains(lower, "unsuccessful login"):
-		return RejectUnauthenticated, true
+		return catalog.ChatRejectUnauthenticated, true
 	case strings.Contains(lower, "slow mode"):
-		return RejectSlowMode, true
+		return catalog.ChatRejectSlowMode, true
 	case strings.Contains(lower, "followers-only") || strings.Contains(lower, "followers only"):
-		return RejectFollowersOnly, true
+		return catalog.ChatRejectFollowersOnly, true
 	case strings.Contains(lower, "subscribers-only") || strings.Contains(lower, "subscribers only"):
-		return RejectSubsOnly, true
+		return catalog.ChatRejectSubsOnly, true
 	case strings.Contains(lower, "emote-only") || strings.Contains(lower, "emote only"):
-		return RejectEmoteOnly, true
+		return catalog.ChatRejectEmoteOnly, true
 	case strings.Contains(lower, "sending messages too quickly"):
-		return RejectRateLimited, true
+		return catalog.ChatRejectRateLimited, true
 	}
-	return RejectNone, false
+	return catalog.ChatRejectNone, false
 }
 
 // rateLimiter enforces Twitch's 20 messages per 30s window and 1 message per
@@ -219,14 +182,6 @@ func FormatPrivMsg(channel, nonce, body string) (string, error) {
 		return fmt.Sprintf("@client-nonce=%s PRIVMSG #%s :%s\r\n", sanitizeTagToken(nonce), ch, clean), nil
 	}
 	return fmt.Sprintf("PRIVMSG #%s :%s\r\n", ch, clean), nil
-}
-
-// IsBlockedCommand reports whether body would be published as plain text instead
-// of running as a command. Twitch dropped chat commands over IRC: only /me still
-// works, so /ban and friends reach the whole channel as an ordinary message.
-// Only the start of the message counts, judged on the text that goes on the wire.
-func IsBlockedCommand(body string) bool {
-	return catalog.IsBlockedCommand(body)
 }
 
 func sanitizeTagToken(s string) string {

@@ -7,14 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
-
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/pedrosatin/ttv-tui/internal/chat"
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
-func giftNotice(id, community, recipient string) catalog.ChatMessage {
+func giftNotice(id, community, recipient string) ChatMessage {
 	item := userNotice("subgift", "Santa", "Santa gifted a sub to "+recipient, "")
 	item.ID, item.CommunityGiftID, item.GiftRecipient = id, community, recipient
 	return item
@@ -41,7 +39,7 @@ func TestCommunityGiftsUpdateInPlace(t *testing.T) {
 	if got := m.ChatMessages()[0].Body; !strings.Contains(got, "Santa") || !strings.Contains(got, "Alice") {
 		t.Fatal(got)
 	}
-	m = deliver(t, m, catalog.ChatMessage{Kind: chat.MessageChat, ID: "chat", Body: "between"})
+	m = deliver(t, m, ChatMessage{Kind: catalog.ChatMessageChat, ID: "chat", Body: "between"})
 	m = deliver(t, m, giftNotice("b", "community", "Bob"))
 	m = deliver(t, m, giftNotice("b", "community", "Bob"))
 	selected, ok := m.SelectedChatMessage()
@@ -66,7 +64,7 @@ func TestCommunityGiftsUpdateInPlace(t *testing.T) {
 
 func TestCommunityGiftsBufferBound(t *testing.T) {
 	m := joinChatFixture(t, i18n.LangEN)
-	m.chat.panel.buf = chat.NewBuffer(3, 1024)
+	m.chat.panel.buf = catalog.NewChatBuffer(3, 1024)
 	for i := 0; i < 200; i++ {
 		m = deliver(t, m, giftNotice(fmt.Sprint(i), fmt.Sprint(i/50), "Recipient"))
 		if m.chat.panel.buf.Len() > 3 || m.chat.panel.buf.Bytes() > 1024 {

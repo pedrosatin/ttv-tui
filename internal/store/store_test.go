@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
+	"github.com/pedrosatin/ttv-tui/internal/platform"
 )
 
 func TestStore_NonExistentFileReturnsEmptyWithoutError(t *testing.T) {
@@ -49,11 +50,11 @@ func TestStore_RoundTripAtomicAndPermissions0600(t *testing.T) {
 
 	want := State{
 		Favorites: []Channel{
-			{Platform: PlatformTwitch, ID: "101", Login: "streamer_a", DisplayName: "Streamer A"},
-			{Platform: PlatformTwitch, ID: "102", Login: "streamer_b", DisplayName: "Streamer B"},
+			{Platform: platform.Twitch, ID: "101", Login: "streamer_a", DisplayName: "Streamer A"},
+			{Platform: platform.Twitch, ID: "102", Login: "streamer_b", DisplayName: "Streamer B"},
 		},
 		Recents: []Channel{
-			{Platform: PlatformKick, ID: "201", Login: "streamer_c", DisplayName: "Streamer C"},
+			{Platform: platform.Kick, ID: "201", Login: "streamer_c", DisplayName: "Streamer C"},
 		},
 	}
 
@@ -1000,8 +1001,8 @@ func TestStore_LegacyStateWithoutPlatformLoadsAsTwitch(t *testing.T) {
 		{"2", "streamer_b", "Streamer B"},
 	} {
 		fav := st.Favorites[i]
-		if fav.Platform != PlatformTwitch || fav.ID != want.id || fav.Login != want.login || fav.DisplayName != want.disp {
-			t.Fatalf("favorite[%d]: got %+v, want platform %q, id %q, login %q, display %q", i, fav, PlatformTwitch, want.id, want.login, want.disp)
+		if fav.Platform != platform.Twitch || fav.ID != want.id || fav.Login != want.login || fav.DisplayName != want.disp {
+			t.Fatalf("favorite[%d]: got %+v, want platform %q, id %q, login %q, display %q", i, fav, platform.Twitch, want.id, want.login, want.disp)
 		}
 	}
 
@@ -1013,8 +1014,8 @@ func TestStore_LegacyStateWithoutPlatformLoadsAsTwitch(t *testing.T) {
 		{"4", "streamer_d", "Streamer D"},
 	} {
 		rec := st.Recents[i]
-		if rec.Platform != PlatformTwitch || rec.ID != want.id || rec.Login != want.login || rec.DisplayName != want.disp {
-			t.Fatalf("recent[%d]: got %+v, want platform %q, id %q, login %q, display %q", i, rec, PlatformTwitch, want.id, want.login, want.disp)
+		if rec.Platform != platform.Twitch || rec.ID != want.id || rec.Login != want.login || rec.DisplayName != want.disp {
+			t.Fatalf("recent[%d]: got %+v, want platform %q, id %q, login %q, display %q", i, rec, platform.Twitch, want.id, want.login, want.disp)
 		}
 	}
 
@@ -1033,21 +1034,21 @@ func TestStore_LegacyStateWithoutPlatformLoadsAsTwitch(t *testing.T) {
 		t.Fatalf("unmarshal raw saved state: %v", err)
 	}
 	for _, fav := range raw["favorites"] {
-		if fav["platform"] != PlatformTwitch {
+		if fav["platform"] != platform.Twitch {
 			t.Fatalf("saved favorite missing platform: %v", fav)
 		}
 	}
 	for _, rec := range raw["recents"] {
-		if rec["platform"] != PlatformTwitch {
+		if rec["platform"] != platform.Twitch {
 			t.Fatalf("saved recent missing platform: %v", rec)
 		}
 	}
 }
 
 func TestStore_MultiplatformChannelsAreDistinct(t *testing.T) {
-	twitchCh := Channel{Platform: PlatformTwitch, ID: "100", Login: "xqc", DisplayName: "xQc"}
-	kickCh := Channel{Platform: PlatformKick, ID: "100", Login: "xqc", DisplayName: "xQc"}
-	ytCh := Channel{Platform: PlatformYouTube, ID: "100", Login: "xqc", DisplayName: "xQc"}
+	twitchCh := Channel{Platform: platform.Twitch, ID: "100", Login: "xqc", DisplayName: "xQc"}
+	kickCh := Channel{Platform: platform.Kick, ID: "100", Login: "xqc", DisplayName: "xQc"}
+	ytCh := Channel{Platform: platform.YouTube, ID: "100", Login: "xqc", DisplayName: "xQc"}
 	defaultCh := Channel{ID: "100", Login: "xqc", DisplayName: "xQc"} // empty platform defaults to twitch
 
 	t.Run("Matches respects platform distinction", func(t *testing.T) {
@@ -1119,7 +1120,7 @@ func TestStore_MultiplatformChannelsAreDistinct(t *testing.T) {
 		if len(st.Recents) != 2 {
 			t.Fatalf("expected 2 recents, got %d", len(st.Recents))
 		}
-		if st.Recents[0].Platform != PlatformKick || st.Recents[1].Platform != PlatformTwitch {
+		if st.Recents[0].Platform != platform.Kick || st.Recents[1].Platform != platform.Twitch {
 			t.Fatalf("expected [kick, twitch], got %+v", st.Recents)
 		}
 
@@ -1128,7 +1129,7 @@ func TestStore_MultiplatformChannelsAreDistinct(t *testing.T) {
 		if len(st.Recents) != 2 {
 			t.Fatalf("expected 2 recents without duplicates, got %d", len(st.Recents))
 		}
-		if st.Recents[0].Platform != PlatformTwitch || st.Recents[1].Platform != PlatformKick {
+		if st.Recents[0].Platform != platform.Twitch || st.Recents[1].Platform != platform.Kick {
 			t.Fatalf("expected [twitch, kick], got %+v", st.Recents)
 		}
 	})
@@ -1153,7 +1154,7 @@ func TestStore_MultiplatformChannelsAreDistinct(t *testing.T) {
 		if len(loaded.Favorites) != 2 || !loaded.IsFavorite(twitchCh) || !loaded.IsFavorite(kickCh) {
 			t.Fatalf("favorites after roundtrip: %+v", loaded.Favorites)
 		}
-		if len(loaded.Recents) != 2 || loaded.Recents[0].Platform != PlatformKick || loaded.Recents[1].Platform != PlatformTwitch {
+		if len(loaded.Recents) != 2 || loaded.Recents[0].Platform != platform.Kick || loaded.Recents[1].Platform != platform.Twitch {
 			t.Fatalf("recents after roundtrip: %+v", loaded.Recents)
 		}
 	})
@@ -1167,7 +1168,7 @@ func TestStore_PlatformIsStoredCanonical(t *testing.T) {
 	st.AddRecent(Channel{Platform: " YouTube ", ID: "3", Login: "c"}, 0)
 	st.Recents = append(st.Recents, Channel{Platform: "TWITCH", ID: "4", Login: "d"})
 
-	want := map[string]string{"a": PlatformKick, "b": PlatformTwitch, "c": PlatformYouTube}
+	want := map[string]string{"a": platform.Kick, "b": platform.Twitch, "c": platform.YouTube}
 	for _, ch := range append(append([]Channel(nil), st.Favorites...), st.Recents[:1]...) {
 		if ch.Platform != want[ch.Login] {
 			t.Fatalf("in memory %q: platform %q, want %q", ch.Login, ch.Platform, want[ch.Login])
@@ -1181,7 +1182,7 @@ func TestStore_PlatformIsStoredCanonical(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadFrom: %v", err)
 	}
-	want["d"] = PlatformTwitch
+	want["d"] = platform.Twitch
 	for _, ch := range append(append([]Channel(nil), loaded.Favorites...), loaded.Recents...) {
 		if ch.Platform != want[ch.Login] {
 			t.Fatalf("on disk %q: platform %q, want %q", ch.Login, ch.Platform, want[ch.Login])
@@ -1197,7 +1198,7 @@ func TestStore_ChannelWithURLRoundTripAndLegacyCompat(t *testing.T) {
 	orig := State{
 		Favorites: []Channel{
 			{
-				Platform:    PlatformKick,
+				Platform:    platform.Kick,
 				ID:          "kick:xqc",
 				Login:       "xqc",
 				DisplayName: "xqc",
@@ -1206,14 +1207,14 @@ func TestStore_ChannelWithURLRoundTripAndLegacyCompat(t *testing.T) {
 		},
 		Recents: []Channel{
 			{
-				Platform:    PlatformYouTube,
+				Platform:    platform.YouTube,
 				ID:          "youtube:dQw4w9WgXcQ",
 				Login:       "dQw4w9WgXcQ",
 				DisplayName: "Rick Astley",
 				URL:         "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
 			},
 			{
-				Platform:    PlatformTwitch,
+				Platform:    platform.Twitch,
 				ID:          "123",
 				Login:       "gaules",
 				DisplayName: "Gaules",
@@ -1245,37 +1246,37 @@ func TestStore_ChannelWithURLRoundTripAndLegacyCompat(t *testing.T) {
 
 	// 2. Conversion to and from catalog.Channel and catalog.Channel preserves URL and Platform.
 	tCh := loaded.Favorites[0].ToChannel()
-	if tCh.Platform != PlatformKick || tCh.URL != "https://kick.com/xqc" {
+	if tCh.Platform != platform.Kick || tCh.URL != "https://kick.com/xqc" {
 		t.Fatalf("ToChannel did not preserve platform or URL: %+v", tCh)
 	}
 	backCh := FromChannel(tCh)
-	if backCh.Platform != PlatformKick || backCh.URL != "https://kick.com/xqc" {
+	if backCh.Platform != platform.Kick || backCh.URL != "https://kick.com/xqc" {
 		t.Fatalf("FromChannel did not preserve platform or URL: %+v", backCh)
 	}
 
 	catCh := loaded.Favorites[0].ToChannel()
-	if catCh.Platform != PlatformKick || catCh.URL != "https://kick.com/xqc" {
+	if catCh.Platform != platform.Kick || catCh.URL != "https://kick.com/xqc" {
 		t.Fatalf("ToChannel did not preserve platform or URL: %+v", catCh)
 	}
 	backCatCh := FromChannel(catCh)
-	if backCatCh.Platform != PlatformKick || backCatCh.URL != "https://kick.com/xqc" {
+	if backCatCh.Platform != platform.Kick || backCatCh.URL != "https://kick.com/xqc" {
 		t.Fatalf("FromChannel did not preserve platform or URL: %+v", backCatCh)
 	}
 
 	catChs := ToChannels(loaded.Favorites)
-	if len(catChs) != 1 || catChs[0].Platform != PlatformKick || catChs[0].URL != "https://kick.com/xqc" {
+	if len(catChs) != 1 || catChs[0].Platform != platform.Kick || catChs[0].URL != "https://kick.com/xqc" {
 		t.Fatalf("ToChannels did not preserve platform or URL: %+v", catChs)
 	}
 	backFromChs := FromChannels(catChs)
-	if len(backFromChs) != 1 || backFromChs[0].Platform != PlatformKick || backFromChs[0].URL != "https://kick.com/xqc" {
+	if len(backFromChs) != 1 || backFromChs[0].Platform != platform.Kick || backFromChs[0].URL != "https://kick.com/xqc" {
 		t.Fatalf("FromChannels did not preserve platform or URL: %+v", backFromChs)
 	}
 
 	// 3. Matches compares platform + stable identifier, not raw URL.
 	// Kick channel with kick.com vs www.kick.com matches (no duplicate).
-	kickA := Channel{Platform: PlatformKick, Login: "xqc", URL: "https://kick.com/xqc"}
-	kickB := Channel{Platform: PlatformKick, Login: "xqc", URL: "https://www.kick.com/xqc"}
-	kickOther := Channel{Platform: PlatformKick, Login: "other", URL: "https://kick.com/other"}
+	kickA := Channel{Platform: platform.Kick, Login: "xqc", URL: "https://kick.com/xqc"}
+	kickB := Channel{Platform: platform.Kick, Login: "xqc", URL: "https://www.kick.com/xqc"}
+	kickOther := Channel{Platform: platform.Kick, Login: "other", URL: "https://kick.com/other"}
 	if !kickA.Matches(kickB) {
 		t.Fatalf("expected kickA to match kickB (kick.com vs www.kick.com)")
 	}
@@ -1284,9 +1285,9 @@ func TestStore_ChannelWithURLRoundTripAndLegacyCompat(t *testing.T) {
 	}
 
 	// YouTube video IDs preserve case: AbC and abc are different videos.
-	ytUpper := Channel{Platform: PlatformYouTube, Login: "AbC", URL: "https://youtu.be/AbC"}
-	ytLower := Channel{Platform: PlatformYouTube, Login: "abc", URL: "https://youtu.be/abc"}
-	ytWatch := Channel{Platform: PlatformYouTube, Login: "AbC", URL: "https://www.youtube.com/watch?v=AbC"}
+	ytUpper := Channel{Platform: platform.YouTube, Login: "AbC", URL: "https://youtu.be/AbC"}
+	ytLower := Channel{Platform: platform.YouTube, Login: "abc", URL: "https://youtu.be/abc"}
+	ytWatch := Channel{Platform: platform.YouTube, Login: "AbC", URL: "https://www.youtube.com/watch?v=AbC"}
 	if ytUpper.Matches(ytLower) {
 		t.Fatalf("expected YouTube AbC not to match abc (case-sensitive video IDs)")
 	}
@@ -1309,7 +1310,7 @@ func TestEstadoMistoSemPerda(t *testing.T) {
 	if len(state.Favorites) != 2 || len(state.Recents) != 2 {
 		t.Fatalf("estado incompleto: %+v", state)
 	}
-	if state.Favorites[0].ToChannel().CanonicalPlatform() != PlatformTwitch || state.Recents[0].ToChannel().CanonicalPlatform() != PlatformTwitch {
+	if state.Favorites[0].ToChannel().CanonicalPlatform() != platform.Twitch || state.Recents[0].ToChannel().CanonicalPlatform() != platform.Twitch {
 		t.Fatal("entrada antiga não é Twitch")
 	}
 	if err := SaveTo(path, state); err != nil {

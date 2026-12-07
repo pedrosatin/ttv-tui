@@ -7,16 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/pedrosatin/ttv-tui/internal/chat"
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
-func offense(id, body string) catalog.ChatMessage {
-	return catalog.ChatMessage{Generation: 1, Kind: chat.MessageChat, ID: id, User: "xingador", DisplayName: "Xingador", Body: body}
+func offense(id, body string) ChatMessage {
+	return ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: id, User: "xingador", DisplayName: "Xingador", Body: body}
 }
 
 func moderate(t *testing.T, m Model, ev ChatEventMsg) Model {
@@ -30,7 +28,7 @@ func timeoutEvent(user string, secs int) ChatEventMsg {
 	return ChatEventMsg{ClearChat: true, ClearUser: user, BanDuration: &secs}
 }
 
-func rowOf(m Model, msg catalog.ChatMessage) string {
+func rowOf(m Model, msg ChatMessage) string {
 	lead, text := m.formatChatMessageParts(msg, false)
 	return ansi.Strip(lead + text)
 }
@@ -62,7 +60,7 @@ func TestDeletedMessage_StaysWithMarkerAndText(t *testing.T) {
 			}
 
 			// The event is a line of its own and never carries the Deleted mark.
-			if msgs[1].Deleted || msgs[1].Kind != chat.MessageSystem {
+			if msgs[1].Deleted || msgs[1].Kind != catalog.ChatMessageSystem {
 				t.Fatalf("event = %+v, want an unmarked system line", msgs[1])
 			}
 			view := ansi.Strip(m.View())
@@ -89,7 +87,7 @@ func TestDeletedMessage_MarkerFollowsTheLanguage(t *testing.T) {
 func TestDeletedMessage_PurgeMarksEveryMessageOfTheTarget(t *testing.T) {
 	m := deliver(t, joinChatFixture(t, i18n.LangPTBR),
 		offense("x1", "primeira"),
-		catalog.ChatMessage{Generation: 1, Kind: chat.MessageChat, ID: "a1", User: "alice", DisplayName: "Alice", Body: "oi"},
+		ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a1", User: "alice", DisplayName: "Alice", Body: "oi"},
 		offense("x2", "segunda"),
 		offense("x3", "terceira"),
 	)
@@ -180,19 +178,19 @@ func TestDeletedMessage_MarkerOnEveryRowShape(t *testing.T) {
 	action.Action = true
 	highlighted.Highlighted = true
 	mention.Body = "ei @eu texto"
-	self.Self, self.Delivery = true, chat.DeliveryRejected
+	self.Self, self.Delivery = true, catalog.ChatDeliveryRejected
 
 	cases := []struct {
 		name string
-		msg  catalog.ChatMessage
+		msg  ChatMessage
 		want string
 	}{
 		{"action", action, "  * [apagada] Xingador texto"},
 		{"highlighted", highlighted, "★ [apagada] [destaque] Xingador: texto"},
 		{"mention", mention, "★ [apagada] [menção] Xingador: ei @eu texto"},
 		{"rejected self", self, "  [apagada] Xingador: texto"},
-		{"resub line", catalog.ChatMessage{Generation: 1, Kind: chat.MessageSystem, ID: "x1", User: "xingador", MsgID: "resub", Body: "Xingador resubscribed — texto"}, "  [apagada] [sistema] Xingador resubscribed — texto"},
-		{"raid line", catalog.ChatMessage{Generation: 1, Kind: chat.MessageSystem, ID: "x1", User: "xingador", MsgID: "raid", Body: "10 raiders"}, "★ [apagada] [raid] 10 raiders"},
+		{"resub line", ChatMessage{Generation: 1, Kind: catalog.ChatMessageSystem, ID: "x1", User: "xingador", MsgID: "resub", Body: "Xingador resubscribed — texto"}, "  [apagada] [sistema] Xingador resubscribed — texto"},
+		{"raid line", ChatMessage{Generation: 1, Kind: catalog.ChatMessageSystem, ID: "x1", User: "xingador", MsgID: "raid", Body: "10 raiders"}, "★ [apagada] [raid] 10 raiders"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -235,7 +233,7 @@ func TestDeletedMessage_FullClearEmptiesAndLeavesOneLine(t *testing.T) {
 	m = moderate(t, m, ChatEventMsg{ClearChat: true})
 
 	msgs := m.ChatMessages()
-	if len(msgs) != 1 || msgs[0].Kind != chat.MessageSystem || msgs[0].Deleted {
+	if len(msgs) != 1 || msgs[0].Kind != catalog.ChatMessageSystem || msgs[0].Deleted {
 		t.Fatalf("messages after a full clear = %+v, want one system line", msgs)
 	}
 	view := ansi.Strip(m.View())
@@ -252,9 +250,9 @@ func TestDeletedMessage_FullClearEmptiesAndLeavesOneLine(t *testing.T) {
 func TestDeletedMessage_PurgeKeepsTheScrollAnchor(t *testing.T) {
 	m := deliver(t, joinChatFixture(t, i18n.LangEN),
 		offense("x1", "um"),
-		catalog.ChatMessage{Generation: 1, Kind: chat.MessageChat, ID: "a1", User: "alice", DisplayName: "Alice", Body: "dois"},
+		ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a1", User: "alice", DisplayName: "Alice", Body: "dois"},
 		offense("x2", "tres"),
-		catalog.ChatMessage{Generation: 1, Kind: chat.MessageChat, ID: "a2", User: "alice", DisplayName: "Alice", Body: "quatro"},
+		ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a2", User: "alice", DisplayName: "Alice", Body: "quatro"},
 	)
 	m.layout.focus = FocusChat
 	for range 2 {
@@ -286,7 +284,7 @@ func TestDeletedMessage_LeavesTheBufferAtItsLimit(t *testing.T) {
 
 	limit := m.chat.panel.buf.MaxLines()
 	for i := range limit {
-		m = deliver(t, m, catalog.ChatMessage{Generation: 1, Kind: chat.MessageChat, ID: fmt.Sprint("n", i), User: "alice", DisplayName: "Alice", Body: "hi"})
+		m = deliver(t, m, ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: fmt.Sprint("n", i), User: "alice", DisplayName: "Alice", Body: "hi"})
 	}
 
 	msgs := m.ChatMessages()

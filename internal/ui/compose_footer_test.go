@@ -6,11 +6,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/pedrosatin/ttv-tui/internal/chat"
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
@@ -35,15 +33,15 @@ func chatColumn(t *testing.T, m Model) []string {
 
 func withMessages(t *testing.T, m Model, n int) Model {
 	t.Helper()
-	m.chat.panel.buf = chat.NewBuffer(chat.DefaultMaxLines, chat.DefaultMaxBytes)
+	m.chat.panel.buf = catalog.NewChatBuffer(catalog.DefaultChatMaxLines, catalog.DefaultChatMaxBytes)
 	m.chat.panel.buf.SetGeneration(m.chat.panel.gen)
 	if n == 0 {
 		return m
 	}
-	msgs := make([]catalog.ChatMessage, 0, n)
+	msgs := make([]ChatMessage, 0, n)
 	for i := 0; i < n; i++ {
-		msgs = append(msgs, catalog.ChatMessage{
-			Generation: m.chat.panel.gen, Kind: chat.MessageChat,
+		msgs = append(msgs, ChatMessage{
+			Generation: m.chat.panel.gen, Kind: catalog.ChatMessageChat,
 			ID: fmt.Sprintf("m%d", i), User: "u", DisplayName: "User", Body: fmt.Sprintf("msg %d", i),
 		})
 	}

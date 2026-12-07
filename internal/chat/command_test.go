@@ -1,6 +1,10 @@
 package chat
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+)
 
 func TestIsBlockedCommand(t *testing.T) {
 	cases := []struct {
@@ -35,7 +39,7 @@ func TestIsBlockedCommand(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := IsBlockedCommand(tc.body); got != tc.want {
+			if got := catalog.IsBlockedCommand(tc.body); got != tc.want {
 				t.Fatalf("IsBlockedCommand(%q) = %v, want %v", tc.body, got, tc.want)
 			}
 		})

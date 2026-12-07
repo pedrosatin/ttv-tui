@@ -257,12 +257,12 @@ func TestCategoriesRateLimit429RespectsReset(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error on persistent 429, got nil")
 		}
-		var te *Error
+		var te *catalog.Error
 		if !errors.As(err, &te) {
-			t.Fatalf("expected *twitch.Error, got %T (%v)", err, err)
+			t.Fatalf("expected *catalog.Error, got %T (%v)", err, err)
 		}
-		if te.Kind != RateLimit {
-			t.Fatalf("error Kind = %q, want %q", te.Kind, RateLimit)
+		if te.Kind != catalog.RateLimit {
+			t.Fatalf("error Kind = %q, want %q", te.Kind, catalog.RateLimit)
 		}
 		if te.StatusCode != http.StatusTooManyRequests {
 			t.Fatalf("StatusCode = %d, want 429", te.StatusCode)
@@ -290,8 +290,8 @@ func TestCategoriesRateLimit429RespectsReset(t *testing.T) {
 		})
 
 		_, err := src.Categories(context.Background(), catalog.PageRequest{Limit: 10})
-		if KindOf(err) != RateLimit {
-			t.Fatalf("KindOf(err) = %q, want %q (err=%v)", KindOf(err), RateLimit, err)
+		if catalog.KindOf(err) != catalog.RateLimit {
+			t.Fatalf("KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.RateLimit, err)
 		}
 		if got := atomic.LoadInt32(&attempts); got != 1 {
 			t.Fatalf("attempts = %d, want 1", got)
@@ -360,8 +360,8 @@ func TestCategoriesServer500RetriesOnceWithBackoff(t *testing.T) {
 		})
 
 		_, err := src.Categories(context.Background(), catalog.PageRequest{Limit: 5})
-		if KindOf(err) != Servidor {
-			t.Fatalf("KindOf(err) = %q, want %q (err=%v)", KindOf(err), Servidor, err)
+		if catalog.KindOf(err) != catalog.Servidor {
+			t.Fatalf("KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.Servidor, err)
 		}
 		if got := atomic.LoadInt32(&attempts); got != 2 {
 			t.Fatalf("attempts = %d, want 2 (initial + 1 retry)", got)
@@ -412,8 +412,8 @@ func TestCategoriesPartialJSONAndContractErrorsDoNotRetry(t *testing.T) {
 			})
 
 			_, err := src.Categories(context.Background(), catalog.PageRequest{Limit: 5})
-			if KindOf(err) != Contrato {
-				t.Fatalf("KindOf(err) = %q, want %q (err=%v)", KindOf(err), Contrato, err)
+			if catalog.KindOf(err) != catalog.Contrato {
+				t.Fatalf("KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.Contrato, err)
 			}
 			if got := atomic.LoadInt32(&attempts); got != 1 {
 				t.Fatalf("attempts = %d, want 1 (no retry on Contrato)", got)
@@ -472,8 +472,8 @@ func stallingSource(tr *stallingTransport, slept *[]time.Duration) *GQLSource {
 // the final error classified as Rede while still wrapping DeadlineExceeded.
 func assertTimeoutRetriedOnce(t *testing.T, label string, tr *stallingTransport, slept []time.Duration, err error) {
 	t.Helper()
-	if KindOf(err) != Rede {
-		t.Fatalf("%s: KindOf(err) = %q, want %q (err=%v)", label, KindOf(err), Rede, err)
+	if catalog.KindOf(err) != catalog.Rede {
+		t.Fatalf("%s: KindOf(err) = %q, want %q (err=%v)", label, catalog.KindOf(err), catalog.Rede, err)
 	}
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("%s: err = %v, want it to wrap context.DeadlineExceeded", label, err)
@@ -523,8 +523,8 @@ func TestCategoriesTimeoutAndContextCancellation(t *testing.T) {
 		})
 
 		_, err := src.Categories(ctx, catalog.PageRequest{Limit: 5})
-		if KindOf(err) != Rede {
-			t.Fatalf("KindOf(err) = %q, want %q (err=%v)", KindOf(err), Rede, err)
+		if catalog.KindOf(err) != catalog.Rede {
+			t.Fatalf("KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.Rede, err)
 		}
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("err = %v, want it to wrap context.Canceled", err)
@@ -725,8 +725,8 @@ func TestChannelsErrorClassificationsAndIntegrityCheck(t *testing.T) {
 		})
 
 		_, err := src.Channels(context.Background(), "509658", catalog.PageRequest{Limit: 5})
-		if KindOf(err) != Servidor {
-			t.Fatalf("KindOf(err) = %q, want %q (err=%v)", KindOf(err), Servidor, err)
+		if catalog.KindOf(err) != catalog.Servidor {
+			t.Fatalf("KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.Servidor, err)
 		}
 		if got := atomic.LoadInt32(&attempts); got != 2 {
 			t.Fatalf("attempts = %d, want 2", got)
@@ -764,8 +764,8 @@ func TestChannelsErrorClassificationsAndIntegrityCheck(t *testing.T) {
 				})
 
 				_, err := src.Channels(context.Background(), "509658", catalog.PageRequest{Limit: 5})
-				if KindOf(err) != Contrato {
-					t.Fatalf("KindOf(err) = %q, want %q (err=%v)", KindOf(err), Contrato, err)
+				if catalog.KindOf(err) != catalog.Contrato {
+					t.Fatalf("KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.Contrato, err)
 				}
 				if got := atomic.LoadInt32(&attempts); got != 1 {
 					t.Fatalf("attempts = %d, want 1", got)
@@ -896,8 +896,8 @@ func TestSearchFixturesSuccessEmptyAndErrors(t *testing.T) {
 			Now:        func() time.Time { return baseNow },
 			Sleep:      func(_ context.Context, _ time.Duration) error { return nil },
 		})
-		if _, err := src429.Search(context.Background(), "gaules"); KindOf(err) != RateLimit {
-			t.Fatalf("429 KindOf(err) = %q, want %q (err=%v)", KindOf(err), RateLimit, err)
+		if _, err := src429.Search(context.Background(), "gaules"); catalog.KindOf(err) != catalog.RateLimit {
+			t.Fatalf("429 KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.RateLimit, err)
 		}
 		if got := atomic.LoadInt32(&rlAttempts); got != 2 {
 			t.Fatalf("429 attempts = %d, want 2", got)
@@ -916,8 +916,8 @@ func TestSearchFixturesSuccessEmptyAndErrors(t *testing.T) {
 			HTTPClient: srv500.Client(),
 			Sleep:      func(_ context.Context, _ time.Duration) error { return nil },
 		})
-		if _, err := src500.Search(context.Background(), "gaules"); KindOf(err) != Servidor {
-			t.Fatalf("500 KindOf(err) = %q, want %q (err=%v)", KindOf(err), Servidor, err)
+		if _, err := src500.Search(context.Background(), "gaules"); catalog.KindOf(err) != catalog.Servidor {
+			t.Fatalf("500 KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.Servidor, err)
 		}
 		if got := atomic.LoadInt32(&srvAttempts); got != 2 {
 			t.Fatalf("500 attempts = %d, want 2", got)
@@ -952,8 +952,8 @@ func TestSearchFixturesSuccessEmptyAndErrors(t *testing.T) {
 						return nil
 					},
 				})
-				if _, err := srcContract.Search(context.Background(), "gaules"); KindOf(err) != Contrato {
-					t.Fatalf("%s: KindOf(err) = %q, want %q (err=%v)", tc.name, KindOf(err), Contrato, err)
+				if _, err := srcContract.Search(context.Background(), "gaules"); catalog.KindOf(err) != catalog.Contrato {
+					t.Fatalf("%s: KindOf(err) = %q, want %q (err=%v)", tc.name, catalog.KindOf(err), catalog.Contrato, err)
 				}
 				if got := atomic.LoadInt32(&contractAttempts); got != 1 {
 					t.Fatalf("%s: attempts = %d, want 1", tc.name, got)
@@ -972,8 +972,8 @@ func TestSearchFixturesSuccessEmptyAndErrors(t *testing.T) {
 			Endpoint:   srvIntegrity.URL,
 			HTTPClient: srvIntegrity.Client(),
 		})
-		if _, err := srcIntegrity.Search(context.Background(), "gaules"); KindOf(err) != Contrato {
-			t.Fatalf("IntegrityCheckFailed KindOf(err) = %q, want %q (err=%v)", KindOf(err), Contrato, err)
+		if _, err := srcIntegrity.Search(context.Background(), "gaules"); catalog.KindOf(err) != catalog.Contrato {
+			t.Fatalf("IntegrityCheckFailed KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.Contrato, err)
 		}
 	})
 }
@@ -1312,8 +1312,8 @@ func TestSearchCategoriesFixturesSuccessEmptyAndOrdering(t *testing.T) {
 			HTTPClient: srv.Client(),
 		})
 		_, err := src.SearchCategories(context.Background(), "tft")
-		if KindOf(err) != Contrato {
-			t.Fatalf("KindOf(err) = %v, want Contrato; err=%v", KindOf(err), err)
+		if catalog.KindOf(err) != catalog.Contrato {
+			t.Fatalf("KindOf(err) = %v, want Contrato; err=%v", catalog.KindOf(err), err)
 		}
 	})
 }
@@ -1434,8 +1434,8 @@ func TestChannelsByLoginsFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error on 500")
 	}
-	if KindOf(err) != Servidor {
-		t.Fatalf("KindOf(err) = %q, want %q (err=%v)", KindOf(err), Servidor, err)
+	if catalog.KindOf(err) != catalog.Servidor {
+		t.Fatalf("KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.Servidor, err)
 	}
 	if got != nil {
 		t.Fatalf("got = %+v, want nil on failure", got)
@@ -1476,8 +1476,8 @@ func TestGQLResponseBodyLimit9MiB(t *testing.T) {
 	if err == nil {
 		t.Fatal("esperava erro em resposta acima de 8 MiB, retornou nil")
 	}
-	if KindOf(err) != Contrato {
-		t.Fatalf("KindOf(err) = %q, esperava %q (err=%v)", KindOf(err), Contrato, err)
+	if catalog.KindOf(err) != catalog.Contrato {
+		t.Fatalf("KindOf(err) = %q, esperava %q (err=%v)", catalog.KindOf(err), catalog.Contrato, err)
 	}
 	if !errors.Is(err, ErrResponseTooLarge) {
 		t.Fatalf("esperava erro envolvendo ErrResponseTooLarge, obteve: %v", err)
@@ -1503,8 +1503,8 @@ func TestGQLRateLimitResetExtremoRetornaEmMenosDeUmSegundo(t *testing.T) {
 		_, err := src.Categories(context.Background(), catalog.PageRequest{Limit: 10})
 		elapsed := time.Since(start)
 
-		if KindOf(err) != RateLimit {
-			t.Fatalf("KindOf(err) = %q, esperava %q (err=%v)", KindOf(err), RateLimit, err)
+		if catalog.KindOf(err) != catalog.RateLimit {
+			t.Fatalf("KindOf(err) = %q, esperava %q (err=%v)", catalog.KindOf(err), catalog.RateLimit, err)
 		}
 		if elapsed >= time.Second {
 			t.Fatalf("chamada demorou %v, esperava menos de 1 s", elapsed)
@@ -1527,8 +1527,8 @@ func TestGQLRateLimitResetExtremoRetornaEmMenosDeUmSegundo(t *testing.T) {
 		_, err := src.Categories(context.Background(), catalog.PageRequest{Limit: 10})
 		elapsed := time.Since(start)
 
-		if KindOf(err) != RateLimit {
-			t.Fatalf("KindOf(err) = %q, esperava %q (err=%v)", KindOf(err), RateLimit, err)
+		if catalog.KindOf(err) != catalog.RateLimit {
+			t.Fatalf("KindOf(err) = %q, esperava %q (err=%v)", catalog.KindOf(err), catalog.RateLimit, err)
 		}
 		if elapsed >= time.Second {
 			t.Fatalf("chamada demorou %v, esperava menos de 1 s", elapsed)

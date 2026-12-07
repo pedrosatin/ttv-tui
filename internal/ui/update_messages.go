@@ -166,7 +166,7 @@ func (m Model) applySavedAvailability(msg SavedAvailabilityMsg) (tea.Model, tea.
 			m.player.target.Channel = updated
 		}
 		if m.chat.panel.channel != "" && platform.Normalize(m.chat.panel.platform) == platform.Normalize(updated.Platform) &&
-			sameChatChannel(updated.Platform, chatChannelName(updated), m.chat.panel.channel) {
+			sameChatChannel(updated.Platform, updated.RoomName(), m.chat.panel.channel) {
 			if name := chatDisplayChannelName(updated.Platform, m.chat.panel.channel, updated.DisplayName); name != "" {
 				m.chat.panel.channelName = name
 			}

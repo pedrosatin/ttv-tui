@@ -9,7 +9,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
-	"github.com/pedrosatin/ttv-tui/internal/twitch"
 )
 
 func listErrorModel(t *testing.T, lang string) Model {
@@ -28,7 +27,7 @@ func listErrorModel(t *testing.T, lang string) Model {
 }
 
 func loadFailure() error {
-	return &twitch.Error{Kind: twitch.Rede, Op: "channels", Err: errors.New("dial tcp: timeout")}
+	return &catalog.Error{Kind: catalog.Rede, Op: "channels", Err: errors.New("dial tcp: timeout")}
 }
 
 // The load error replaces every row on screen. j, the arrows, f and Enter must

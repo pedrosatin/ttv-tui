@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/platform"
 )
 
 // clearPlatformRecents esquece cada recente de plat, como a UI faz ao limpar a
@@ -33,7 +35,7 @@ func seedMixedRecents(t *testing.T, path string) {
 	for _, ch := range []Channel{
 		{Login: "gamma"},
 		{Login: "beta"},
-		{Platform: PlatformKick, Login: "kickzinho"},
+		{Platform: platform.Kick, Login: "kickzinho"},
 		{Login: "alpha"},
 	} {
 		st.AddRecent(ch, DefaultMaxRecents)
@@ -63,7 +65,7 @@ func TestStore_ClearRecentsSurvivesReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clearPlatformRecents(&st, PlatformTwitch)
+	clearPlatformRecents(&st, platform.Twitch)
 	if err := s.Save(st); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +104,7 @@ func TestStore_ClearRecentsSurvivesStaleWriter(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			clearPlatformRecents(&st, PlatformTwitch)
+			clearPlatformRecents(&st, platform.Twitch)
 			if err := s.Save(st); err != nil {
 				t.Fatal(err)
 			}
@@ -149,7 +151,7 @@ func TestStore_ClearRecentsKeepsChannelOpenedBeforeItsSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clearPlatformRecents(&st, PlatformTwitch)
+	clearPlatformRecents(&st, platform.Twitch)
 
 	other := New(path)
 	ost, err := other.Load()

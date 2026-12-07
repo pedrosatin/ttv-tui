@@ -9,7 +9,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/pedrosatin/ttv-tui/internal/chat"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
@@ -32,7 +31,7 @@ func scrollFixture(t *testing.T, lang string, n int) Model {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      catalog.ChatStateConnected,
+		State:      ChatStateConnected,
 	})
 	m = updated.(Model)
 	updated, _ = m.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
@@ -88,10 +87,10 @@ func TestChatScroll_PendingNewNoticeAndEndResumes(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []catalog.ChatMessage{
-			{Generation: 1, Kind: chat.MessageChat, ID: "n1", User: "a", DisplayName: "A", Body: "nova 1"},
-			{Generation: 1, Kind: chat.MessageChat, ID: "n2", User: "b", DisplayName: "B", Body: "nova 2"},
-			{Generation: 1, Kind: chat.MessageChat, ID: "n3", User: "c", DisplayName: "C", Body: "nova 3"},
+		Messages: []ChatMessage{
+			{Generation: 1, Kind: catalog.ChatMessageChat, ID: "n1", User: "a", DisplayName: "A", Body: "nova 1"},
+			{Generation: 1, Kind: catalog.ChatMessageChat, ID: "n2", User: "b", DisplayName: "B", Body: "nova 2"},
+			{Generation: 1, Kind: catalog.ChatMessageChat, ID: "n3", User: "c", DisplayName: "C", Body: "nova 3"},
 		},
 	})
 	m = updated.(Model)
@@ -218,8 +217,8 @@ func TestChatScroll_DownTowardLive(t *testing.T) {
 func TestChatScroll_InputPinnedAndBufferLimits(t *testing.T) {
 	m := scrollFixture(t, i18n.LangEN, 12)
 	maxLines, maxBytes := m.ChatBufferLimits()
-	if maxLines != chat.DefaultMaxLines || maxBytes != chat.DefaultMaxBytes {
-		t.Fatalf("limits=%d/%d, want %d/%d", maxLines, maxBytes, chat.DefaultMaxLines, chat.DefaultMaxBytes)
+	if maxLines != catalog.DefaultChatMaxLines || maxBytes != catalog.DefaultChatMaxBytes {
+		t.Fatalf("limits=%d/%d, want %d/%d", maxLines, maxBytes, catalog.DefaultChatMaxLines, catalog.DefaultChatMaxBytes)
 	}
 
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyHome})
@@ -237,18 +236,18 @@ func TestChatScroll_InputPinnedAndBufferLimits(t *testing.T) {
 	// must not panic.
 	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'k'}})
 	m = updated.(Model)
-	batch := make([]catalog.ChatMessage, 0, chat.DefaultMaxLines+50)
-	for i := 0; i < chat.DefaultMaxLines+50; i++ {
-		batch = append(batch, catalog.ChatMessage{
-			Generation: 1, Kind: chat.MessageChat,
+	batch := make([]ChatMessage, 0, catalog.DefaultChatMaxLines+50)
+	for i := 0; i < catalog.DefaultChatMaxLines+50; i++ {
+		batch = append(batch, ChatMessage{
+			Generation: 1, Kind: catalog.ChatMessageChat,
 			ID: fmt.Sprintf("flood-%d", i), User: "u", DisplayName: "U",
 			Body: fmt.Sprintf("flood %d", i),
 		})
 	}
 	updated, _ = m.Update(ChatEventMsg{Generation: 1, Channel: "gaules", Messages: batch})
 	m = updated.(Model)
-	if got := len(m.ChatMessages()); got > chat.DefaultMaxLines {
-		t.Fatalf("buffer len=%d, want <= %d", got, chat.DefaultMaxLines)
+	if got := len(m.ChatMessages()); got > catalog.DefaultChatMaxLines {
+		t.Fatalf("buffer len=%d, want <= %d", got, catalog.DefaultChatMaxLines)
 	}
 	if m.ChatFollowLive() {
 		t.Fatal("flood while paused must keep followLive false")
@@ -289,9 +288,9 @@ func TestChatScroll_PTYCapture(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []catalog.ChatMessage{
-			{Generation: 1, Kind: chat.MessageChat, ID: "x1", DisplayName: "X", Body: "arrived while paused"},
-			{Generation: 1, Kind: chat.MessageChat, ID: "x2", DisplayName: "Y", Body: "second arrival"},
+		Messages: []ChatMessage{
+			{Generation: 1, Kind: catalog.ChatMessageChat, ID: "x1", DisplayName: "X", Body: "arrived while paused"},
+			{Generation: 1, Kind: catalog.ChatMessageChat, ID: "x2", DisplayName: "Y", Body: "second arrival"},
 		},
 	})
 	m = updated.(Model)

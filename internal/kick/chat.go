@@ -164,21 +164,13 @@ func (c *Chat) Send(req catalog.ChatSendRequest) (catalog.ChatSendStatusUpdate, 
 	}, ErrReadOnly
 }
 
-// roomName is the name the events carry for ch: the one the app shows.
-func roomName(ch catalog.Channel) string {
-	if ch.Login != "" {
-		return ch.Login
-	}
-	return ch.StableID()
-}
-
 // Join replaces the active session with one for ch. The room is looked up and
 // the connection made in the background; what happens arrives as events.
 func (c *Chat) Join(ctx context.Context, ch catalog.Channel) (uint64, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, fmt.Errorf("kick chat: join canceled: %w", err)
 	}
-	if roomName(ch) == "" {
+	if ch.RoomName() == "" {
 		return 0, errors.New("kick chat: empty channel")
 	}
 	return c.start(ch)
@@ -217,7 +209,7 @@ func (c *Chat) start(ch catalog.Channel) (uint64, error) {
 	if prevDone != nil {
 		<-prevDone
 	}
-	go c.runSession(ctx, done, gen, roomName(ch), Slug(ch))
+	go c.runSession(ctx, done, gen, ch.RoomName(), Slug(ch))
 	return gen, nil
 }
 

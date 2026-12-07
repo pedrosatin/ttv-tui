@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func deliverySession(t *testing.T) (*Manager, net.Conn, <-chan string, *fakeClock) {
@@ -47,7 +49,7 @@ func deliverySession(t *testing.T) (*Manager, net.Conn, <-chan string, *fakeCloc
 
 func deliverySend(t *testing.T, m *Manager, wire <-chan string, nonce string) {
 	t.Helper()
-	if _, err := m.Send(SendRequest{Nonce: nonce, Body: nonce}); err != nil {
+	if _, err := m.Send(catalog.ChatSendRequest{Nonce: nonce, Body: nonce}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -58,13 +60,13 @@ func deliverySend(t *testing.T, m *Manager, wire <-chan string, nonce string) {
 }
 
 // A notice after the tested line flushes the batch and proves that line was handled.
-func deliveryRound(t *testing.T, m *Manager, c net.Conn, line string) ([]SendStatusUpdate, []Message) {
+func deliveryRound(t *testing.T, m *Manager, c net.Conn, line string) ([]catalog.ChatSendStatusUpdate, []catalog.ChatMessage) {
 	t.Helper()
 	if _, err := io.WriteString(c, line+"\r\n:srv NOTICE #test :barrier\r\n"); err != nil {
 		t.Fatal(err)
 	}
-	var updates []SendStatusUpdate
-	var messages []Message
+	var updates []catalog.ChatSendStatusUpdate
+	var messages []catalog.ChatMessage
 	deadline := time.After(time.Second)
 	for {
 		select {
@@ -92,7 +94,7 @@ func TestDeliveryUnrelatedUserState(t *testing.T) {
 				t.Fatalf("unrelated USERSTATE confirmed current: %+v", updates)
 			}
 			updates, _ = deliveryRound(t, m, c, "@client-nonce=current :srv USERSTATE #test")
-			if len(updates) != 1 || updates[0].Status != DeliveryConfirmed {
+			if len(updates) != 1 || updates[0].Status != catalog.ChatDeliveryConfirmed {
 				t.Fatalf("matching confirmation: %+v", updates)
 			}
 		})
@@ -121,7 +123,7 @@ func TestDeliveryInformationalNotice(t *testing.T) {
 				t.Fatalf("informational notice rejected A: %+v", updates)
 			}
 			updates, _ = deliveryRound(t, m, c, "@client-nonce=A :srv USERSTATE #test")
-			if len(updates) != 1 || updates[0].Status != DeliveryConfirmed {
+			if len(updates) != 1 || updates[0].Status != catalog.ChatDeliveryConfirmed {
 				t.Fatalf("confirmation: %+v", updates)
 			}
 		})
@@ -150,7 +152,7 @@ func TestDeliveryDeadline(t *testing.T) {
 	m, c, wire, _ := deliverySession(t)
 	deliverySend(t, m, wire, "silent")
 	upd := waitSendUpdate(t, m, "silent")
-	if upd.Reason != RejectTimeout {
+	if upd.Reason != catalog.ChatRejectTimeout {
 		t.Fatalf("missing timeout: %+v", upd)
 	}
 	updates, _ := deliveryRound(t, m, c, "@client-nonce=silent :srv USERSTATE #test")

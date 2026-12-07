@@ -97,8 +97,8 @@ func TestGraphQLServiceTimeoutIsRetried(t *testing.T) {
 	t.Run("a persistent timeout is Servidor after one retry", func(t *testing.T) {
 		src, calls := newFixtureSource(t, searchServiceTimeoutFixture)
 		_, err := src.Search(context.Background(), "gaules")
-		if KindOf(err) != Servidor {
-			t.Fatalf("KindOf(err) = %q, want %q (err=%v)", KindOf(err), Servidor, err)
+		if catalog.KindOf(err) != catalog.Servidor {
+			t.Fatalf("KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.Servidor, err)
 		}
 		if got := atomic.LoadInt32(calls); got != 2 {
 			t.Fatalf("attempts = %d, want 2", got)
@@ -201,8 +201,8 @@ func TestIntegrityCheckFailedOnFirstPageIsAnError(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			src, calls := newFixtureSource(t, tc.body)
 			err := tc.call(src)
-			if KindOf(err) != Contrato {
-				t.Fatalf("KindOf(err) = %q, want %q (err=%v)", KindOf(err), Contrato, err)
+			if catalog.KindOf(err) != catalog.Contrato {
+				t.Fatalf("KindOf(err) = %q, want %q (err=%v)", catalog.KindOf(err), catalog.Contrato, err)
 			}
 			if got := atomic.LoadInt32(calls); got != 1 {
 				t.Fatalf("attempts = %d, want 1", got)
@@ -259,7 +259,7 @@ func TestChannelsByLoginsSplitsIntoBatchesOf100(t *testing.T) {
 func TestGraphQLPermanentTimeoutFieldIsNotRetried(t *testing.T) {
 	src, calls := newFixtureSource(t, `{"errors":[{"message":"Cannot query field \"requestTimeout\" on type \"Query\"."}]}`)
 	_, err := src.Search(context.Background(), "gaules")
-	if KindOf(err) != Contrato {
+	if catalog.KindOf(err) != catalog.Contrato {
 		t.Fatalf("error = %v, want Contrato", err)
 	}
 	if got := atomic.LoadInt32(calls); got != 1 {
@@ -281,18 +281,18 @@ func TestGraphQLPartialPermanentErrorIsNotRetried(t *testing.T) {
 func TestGraphQLPartialErrorPathIndex(t *testing.T) {
 	for _, tc := range []struct {
 		name, index string
-		want        ErrorKind
+		want        catalog.ErrorKind
 	}{
 		{"numeric string", `"0"`, ""},
-		{"out of range", "2", Contrato},
-		{"out of range string", `"2"`, Contrato},
+		{"out of range", "2", catalog.Contrato},
+		{"out of range string", `"2"`, catalog.Contrato},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			body := strings.ReplaceAll(usersPartialFixture, "service timeout", "resolver failed")
 			body = strings.Replace(body, `["users",0,"stream"]`, `["users",`+tc.index+`,"stream"]`, 1)
 			src, calls := newFixtureSource(t, body)
 			items, err := src.ChannelsByLogins(context.Background(), []string{"um", "dois"})
-			if KindOf(err) != tc.want {
+			if catalog.KindOf(err) != tc.want {
 				t.Fatalf("error = %v, want %s", err, tc.want)
 			}
 			if tc.want == "" && (len(items) != 2 || items[0].Availability != catalog.AvailabilityUnknown) {
@@ -349,11 +349,11 @@ func TestGraphQLPartialTimeoutRetryReturnsFreshData(t *testing.T) {
 // had when the platform was implied.
 func TestErrorsCarryPlatformAndKeepTheirText(t *testing.T) {
 	for status, want := range map[int]struct {
-		kind ErrorKind
+		kind catalog.ErrorKind
 		text string
 	}{
-		http.StatusInternalServerError: {Servidor, "twitch categories [Servidor] (HTTP 500): upstream server error: status 500"},
-		http.StatusForbidden:           {Contrato, "twitch categories [Contrato] (HTTP 403): unexpected status 403"},
+		http.StatusInternalServerError: {catalog.Servidor, "twitch categories [Servidor] (HTTP 500): upstream server error: status 500"},
+		http.StatusForbidden:           {catalog.Contrato, "twitch categories [Contrato] (HTTP 403): unexpected status 403"},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(status)
@@ -365,7 +365,7 @@ func TestErrorsCarryPlatformAndKeepTheirText(t *testing.T) {
 		})
 		_, err := src.Categories(context.Background(), catalog.PageRequest{Limit: 10})
 		srv.Close()
-		var te *Error
+		var te *catalog.Error
 		if !errors.As(err, &te) {
 			t.Fatalf("status %d: error %T (%v), want *Error", status, err, err)
 		}

@@ -6,9 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
-
 	"github.com/charmbracelet/x/ansi"
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/chat"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
@@ -27,7 +26,7 @@ func TestAuthorBadges(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(lang+"/"+tc.tags, func(t *testing.T) {
 				ev := chat.ParseLine("@badges=" + tc.tags + ";display-name=Nick :nick!nick@host PRIVMSG #gaules :oi")
-				msg := catalog.ChatMessage{Kind: chat.MessageChat, User: ev.User, DisplayName: ev.DisplayName, Body: ev.Body, Badges: ev.Badges}
+				msg := ChatMessage{Kind: catalog.ChatMessageChat, User: ev.User, DisplayName: ev.DisplayName, Body: ev.Body, Badges: ev.Badges}
 				lead, text := m.formatChatMessageParts(msg, false)
 				if got, want := ansi.Strip(lead+text), "  "+tc.want+"Nick: oi"; got != want {
 					t.Fatalf("got %q, want %q", got, want)
@@ -40,11 +39,11 @@ func TestAuthorBadges(t *testing.T) {
 func TestAuthorBadgeDistinctFromModerationEvent(t *testing.T) {
 	for _, lang := range []string{i18n.LangEN, i18n.LangPTBR} {
 		m := joinChatFixture(t, lang)
-		author := catalog.ChatMessage{Kind: chat.MessageChat, User: "Mod", Body: "oi", Badges: []string{"moderator/1"}}
+		author := ChatMessage{Kind: catalog.ChatMessageChat, User: "Mod", Body: "oi", Badges: []string{"moderator/1"}}
 		lead, text := m.formatChatMessageParts(author, false)
 		authorRow := ansi.Strip(lead + text)
 		secs := 120
-		for _, event := range []catalog.ChatMessage{
+		for _, event := range []ChatMessage{
 			m.moderationClearChatMessage(ChatEventMsg{ClearUser: "troll", BanDuration: &secs}),
 			m.moderationClearChatMessage(ChatEventMsg{ClearUser: "troll"}),
 			m.moderationClearChatMessage(ChatEventMsg{}),
@@ -71,7 +70,7 @@ func TestAuthorBadgeMessageVariants(t *testing.T) {
 		{"highlight", "oi", false, true}, {"mention", "@viewer oi", false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			msg := catalog.ChatMessage{Kind: chat.MessageChat, User: "Nick", Body: tc.body, Badges: []string{"moderator/1"}, Action: tc.action, Highlighted: tc.highlight}
+			msg := ChatMessage{Kind: catalog.ChatMessageChat, User: "Nick", Body: tc.body, Badges: []string{"moderator/1"}, Action: tc.action, Highlighted: tc.highlight}
 			for _, selected := range []bool{false, true} {
 				lead, text := m.formatChatMessageParts(msg, selected)
 				if !strings.Contains(ansi.Strip(lead+text), "[MOD] Nick") {
@@ -94,8 +93,8 @@ func TestAuthorBadgeWidthAt80Columns(t *testing.T) {
 			// Without the badge this fills the column exactly; adding a badge must
 			// remove secondary information before wrapping the nick or body.
 			body := strings.Repeat("x", width-2-len("Nick: ")+extra)
-			msg := catalog.ChatMessage{Kind: chat.MessageChat, User: "Nick", Body: body, Badges: []string{"moderator/1"}}
-			rows := m.chatMessageRows([]catalog.ChatMessage{msg}, 100, width, -1)
+			msg := ChatMessage{Kind: catalog.ChatMessageChat, User: "Nick", Body: body, Badges: []string{"moderator/1"}}
+			rows := m.chatMessageRows([]ChatMessage{msg}, 100, width, -1)
 			plain := ansi.Strip(strings.Join(rows, "\n"))
 			if strings.Contains(plain, "[MOD]") {
 				t.Fatalf("badge displaced content at width %d: %q", width, plain)
@@ -120,7 +119,7 @@ func TestAuthorBadgeWidthAt80Columns(t *testing.T) {
 func TestAuthorBadgeNormalizedWidth(t *testing.T) {
 	m, _, _ := setupTwoPanelModel(t)
 	m = resize(m, 80, 24)
-	msg := catalog.ChatMessage{Kind: chat.MessageChat, User: "Nick👍🏽", Body: "oi 🫶🏻 👨‍👩‍👧‍👦 café 漢字", Badges: []string{"moderator/1"}}
+	msg := ChatMessage{Kind: catalog.ChatMessageChat, User: "Nick👍🏽", Body: "oi 🫶🏻 👨‍👩‍👧‍👦 café 漢字", Badges: []string{"moderator/1"}}
 	m = withChatMessages(t, m, msg)
 	view := ansi.Strip(m.View())
 	if strings.ContainsAny(view, "\u200d\ufe0f🏽🏻") || !strings.Contains(view, "Nick👍: oi") {
@@ -135,11 +134,11 @@ func TestAuthorBadgeNormalizedWidth(t *testing.T) {
 func TestAuthorBadgesPTYEvidence(t *testing.T) {
 	m := joinChatFixture(t, i18n.LangPTBR)
 	m = resize(m, 80, 18)
-	msgs := []catalog.ChatMessage{
-		{Kind: chat.MessageChat, User: "Equipe", Body: "Sem spam, pessoal", Badges: []string{"moderator/1"}},
-		{Kind: chat.MessageChat, User: "Canal", Body: "Bem-vindos!", Badges: []string{"broadcaster/1"}},
-		{Kind: chat.MessageChat, User: "Vip", Body: "Boa live!", Badges: []string{"vip/1"}},
-		{Kind: chat.MessageChat, User: "Pessoa", Body: "oi"},
+	msgs := []ChatMessage{
+		{Kind: catalog.ChatMessageChat, User: "Equipe", Body: "Sem spam, pessoal", Badges: []string{"moderator/1"}},
+		{Kind: catalog.ChatMessageChat, User: "Canal", Body: "Bem-vindos!", Badges: []string{"broadcaster/1"}},
+		{Kind: catalog.ChatMessageChat, User: "Vip", Body: "Boa live!", Badges: []string{"vip/1"}},
+		{Kind: catalog.ChatMessageChat, User: "Pessoa", Body: "oi"},
 		m.moderationClearChatMessage(ChatEventMsg{ClearUser: "troll"}),
 	}
 	m = withChatMessages(t, m, msgs...)
@@ -158,7 +157,7 @@ func TestAuthorBadgesPTYEvidence(t *testing.T) {
 	for _, body := range []string{"oi", "orientacao"} {
 		columns := make([]string, 3)
 		for i, badge := range []string{"moderator/1", "broadcaster/1", "vip/1"} {
-			lead, text := m.formatChatMessageParts(catalog.ChatMessage{Kind: chat.MessageChat, User: "Nick", Body: body, Badges: []string{badge}}, false)
+			lead, text := m.formatChatMessageParts(ChatMessage{Kind: catalog.ChatMessageChat, User: "Nick", Body: body, Badges: []string{badge}}, false)
 			columns[i] = fmt.Sprintf("%-26s", ansi.Strip(lead+text))
 		}
 		screen = append(screen, strings.Join(columns, " "))

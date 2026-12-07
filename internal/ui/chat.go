@@ -130,7 +130,7 @@ func (m *Model) setChatUnsupported(ch catalog.Channel) {
 	plat := platform.Normalize(ch.Platform)
 	m.chat.panel.buf.Clear()
 	m.chat.panel.platform = plat
-	m.chat.panel.channel = normalizeChatChannel(plat, chatChannelName(ch))
+	m.chat.panel.channel = normalizeChatChannel(plat, ch.RoomName())
 	m.chat.panel.channelName = chatDisplayChannelName(plat, m.chat.panel.channel, ch.DisplayName)
 	m.chat.panel.unsupported = true
 	m.chat.panel.hasChat = false
@@ -271,15 +271,6 @@ func roomLabel(plat, name string) string {
 	return "#" + name
 }
 
-// chatChannelName is the name the panel shows for ch: its login, or the
-// identifier it is known by on its platform when it has no login.
-func chatChannelName(ch catalog.Channel) string {
-	if ch.Login != "" {
-		return ch.Login
-	}
-	return ch.StableID()
-}
-
 // normalizeChatChannel brings a chat room name to the form the panel compares.
 // Only Twitch folds case and drops the IRC "#": on the other platforms the name
 // is an identifier (a YouTube video id is case-sensitive).
@@ -340,7 +331,7 @@ func (c chatState) panelRoom(msg ChatEventMsg) bool {
 
 func (m *Model) startChatChannel(ch catalog.Channel) tea.Cmd {
 	plat := platform.Normalize(ch.Platform)
-	name := normalizeChatChannel(plat, chatChannelName(ch))
+	name := normalizeChatChannel(plat, ch.RoomName())
 	key := chatKey(plat, name)
 	if m.chat.panel.buf == nil {
 		m.chat.panel = newChatPanel()

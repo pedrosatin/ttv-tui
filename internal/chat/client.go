@@ -34,22 +34,8 @@ const (
 	scannerMaxBuf           = 64 * 1024
 )
 
-// State is an alias for catalog.ChatState.
-type State = catalog.ChatState
-
-const (
-	StateDisconnected = catalog.ChatStateDisconnected
-	StateConnecting   = catalog.ChatStateConnecting
-	StateConnected    = catalog.ChatStateConnected
-	StateReconnecting = catalog.ChatStateReconnecting
-	StateError        = catalog.ChatStateError
-)
-
-// SessionEvent is an alias for catalog.ChatEvent.
-type SessionEvent = catalog.ChatEvent
-
 type queuedSend struct {
-	req       SendRequest
+	req       catalog.ChatSendRequest
 	timer     *time.Timer
 	expiresAt time.Time
 }
@@ -98,7 +84,7 @@ var _ catalog.Chat = (*Manager)(nil)
 // Manager supervises at most one active channel chat session at a time.
 type Manager struct {
 	opts   Options
-	events chan SessionEvent
+	events chan catalog.ChatEvent
 
 	sessions  sync.WaitGroup
 	closeOnce sync.Once
@@ -189,7 +175,7 @@ func New(opts Options) *Manager {
 	}
 	return &Manager{
 		opts:    opts,
-		events:  make(chan SessionEvent, opts.EventsBuffer),
+		events:  make(chan catalog.ChatEvent, opts.EventsBuffer),
 		limiter: newRateLimiter(opts.Now),
 	}
 }
@@ -210,7 +196,7 @@ func (m *Manager) Capabilities() catalog.ChatCapabilities {
 }
 
 // Events returns the stream of SessionEvents emitted by the manager.
-func (m *Manager) Events() <-chan SessionEvent {
+func (m *Manager) Events() <-chan catalog.ChatEvent {
 	return m.events
 }
 
@@ -244,28 +230,28 @@ func (m *Manager) NextNonce() string {
 //     a new session on the same one.
 //  4. If the 20 msgs / 30s window or queue capacity is exceeded, the excess message
 //     is discarded with RejectRateLimited rather than queued unboundedly.
-func (m *Manager) Send(req SendRequest) (SendStatusUpdate, error) {
+func (m *Manager) Send(req catalog.ChatSendRequest) (catalog.ChatSendStatusUpdate, error) {
 	body := catalog.SanitizeOutboundBody(req.Body)
 	if body == "" {
-		return SendStatusUpdate{}, ErrEmptyMessage
+		return catalog.ChatSendStatusUpdate{}, ErrEmptyMessage
 	}
 
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
-		return SendStatusUpdate{}, ErrSessionClosed
+		return catalog.ChatSendStatusUpdate{}, ErrSessionClosed
 	}
 	if m.opts.Token == "" {
 		gen := m.gen
 		ch := m.channel
 		m.mu.Unlock()
-		upd := SendStatusUpdate{
+		upd := catalog.ChatSendStatusUpdate{
 			Generation: gen,
 			Channel:    ch,
 			Nonce:      req.Nonce,
 			Body:       body,
-			Status:     DeliveryRejected,
-			Reason:     RejectUnauthenticated,
+			Status:     catalog.ChatDeliveryRejected,
+			Reason:     catalog.ChatRejectUnauthenticated,
 		}
 		return upd, ErrNoToken
 	}
@@ -273,23 +259,23 @@ func (m *Manager) Send(req SendRequest) (SendStatusUpdate, error) {
 	reqChan := normalizeChannel(req.Channel)
 	if m.channel == "" || m.sendCh == nil {
 		m.mu.Unlock()
-		return SendStatusUpdate{}, ErrNoActiveChannel
+		return catalog.ChatSendStatusUpdate{}, ErrNoActiveChannel
 	}
 
 	if (req.Generation != 0 && req.Generation != m.gen) || (reqChan != "" && reqChan != m.channel) {
 		activeGen := m.gen
 		activeChan := m.channel
 		m.mu.Unlock()
-		reason := RejectChannelSwitched
+		reason := catalog.ChatRejectChannelSwitched
 		if reqChan == "" || reqChan == activeChan {
-			reason = RejectReconnected
+			reason = catalog.ChatRejectReconnected
 		}
-		upd := SendStatusUpdate{
+		upd := catalog.ChatSendStatusUpdate{
 			Generation: activeGen,
 			Channel:    activeChan,
 			Nonce:      req.Nonce,
 			Body:       body,
-			Status:     DeliveryDiscarded,
+			Status:     catalog.ChatDeliveryDiscarded,
 			Reason:     reason,
 		}
 		m.emitUpdate(activeGen, activeChan, upd)
@@ -306,7 +292,7 @@ func (m *Manager) Send(req SendRequest) (SendStatusUpdate, error) {
 	if !m.connected {
 		gen, ch := m.gen, m.channel
 		m.mu.Unlock()
-		upd := SendStatusUpdate{Generation: gen, Channel: ch, Nonce: req.Nonce, Body: body, Status: DeliveryDiscarded, Reason: RejectConnectionLost}
+		upd := catalog.ChatSendStatusUpdate{Generation: gen, Channel: ch, Nonce: req.Nonce, Body: body, Status: catalog.ChatDeliveryDiscarded, Reason: catalog.ChatRejectConnectionLost}
 		return upd, ErrDisconnected
 	}
 	pendingCount := len(m.pending)
@@ -314,13 +300,13 @@ func (m *Manager) Send(req SendRequest) (SendStatusUpdate, error) {
 		gen := m.gen
 		ch := m.channel
 		m.mu.Unlock()
-		upd := SendStatusUpdate{
+		upd := catalog.ChatSendStatusUpdate{
 			Generation: gen,
 			Channel:    ch,
 			Nonce:      req.Nonce,
 			Body:       body,
-			Status:     DeliveryDiscarded,
-			Reason:     RejectRateLimited,
+			Status:     catalog.ChatDeliveryDiscarded,
+			Reason:     catalog.ChatRejectRateLimited,
 		}
 		m.emitUpdate(gen, ch, upd)
 		return upd, ErrRateLimited
@@ -330,13 +316,13 @@ func (m *Manager) Send(req SendRequest) (SendStatusUpdate, error) {
 		gen := m.gen
 		ch := m.channel
 		m.mu.Unlock()
-		upd := SendStatusUpdate{
+		upd := catalog.ChatSendStatusUpdate{
 			Generation: gen,
 			Channel:    ch,
 			Nonce:      req.Nonce,
 			Body:       body,
-			Status:     DeliveryDiscarded,
-			Reason:     RejectRateLimited,
+			Status:     catalog.ChatDeliveryDiscarded,
+			Reason:     catalog.ChatRejectRateLimited,
 		}
 		m.emitUpdate(gen, ch, upd)
 		return upd, ErrRateLimited
@@ -362,12 +348,12 @@ func (m *Manager) Send(req SendRequest) (SendStatusUpdate, error) {
 	case sendCh <- struct{}{}:
 	default:
 	}
-	return SendStatusUpdate{
+	return catalog.ChatSendStatusUpdate{
 		Generation: gen,
 		Channel:    ch,
 		Nonce:      req.Nonce,
 		Body:       body,
-		Status:     DeliverySending,
+		Status:     catalog.ChatDeliverySending,
 	}, nil
 }
 
@@ -435,25 +421,25 @@ func (m *Manager) JoinLogin(channelLogin string) (uint64, error) {
 	m.drainStaleEvents(gen)
 
 	if len(discarded) > 0 && prevChannel != "" {
-		reason := RejectChannelSwitched
+		reason := catalog.ChatRejectChannelSwitched
 		if prevChannel == ch {
-			reason = RejectReconnected
+			reason = catalog.ChatRejectReconnected
 		}
-		updates := make([]SendStatusUpdate, 0, len(discarded))
+		updates := make([]catalog.ChatSendStatusUpdate, 0, len(discarded))
 		for _, req := range discarded {
-			updates = append(updates, SendStatusUpdate{
+			updates = append(updates, catalog.ChatSendStatusUpdate{
 				Generation: gen,
 				Channel:    ch,
 				Nonce:      req.Nonce,
 				Body:       req.Body,
-				Status:     DeliveryDiscarded,
+				Status:     catalog.ChatDeliveryDiscarded,
 				Reason:     reason,
 			})
 		}
-		m.emit(ctx, SessionEvent{
+		m.emit(ctx, catalog.ChatEvent{
 			Generation:  gen,
 			Channel:     ch,
-			State:       StateConnecting,
+			State:       catalog.ChatStateConnecting,
 			Anonymous:   m.opts.Token == "",
 			SendUpdates: updates,
 		})
@@ -463,8 +449,8 @@ func (m *Manager) JoinLogin(channelLogin string) (uint64, error) {
 	return gen, nil
 }
 
-func (m *Manager) collectPendingLocked(sendCh chan struct{}) []SendRequest {
-	var out []SendRequest
+func (m *Manager) collectPendingLocked(sendCh chan struct{}) []catalog.ChatSendRequest {
+	var out []catalog.ChatSendRequest
 	drain := func(q []queuedSend) {
 		for _, item := range q {
 			item.stopTimer()
@@ -569,7 +555,7 @@ func (m *Manager) isCurrentGen(gen uint64) bool {
 	return !m.closed && m.gen == gen
 }
 
-func (m *Manager) emitUpdate(gen uint64, channel string, upd SendStatusUpdate) {
+func (m *Manager) emitUpdate(gen uint64, channel string, upd catalog.ChatSendStatusUpdate) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed || m.gen != gen {
@@ -578,11 +564,11 @@ func (m *Manager) emitUpdate(gen uint64, channel string, upd SendStatusUpdate) {
 	ch := m.events
 	anon := m.opts.Token == ""
 
-	ev := SessionEvent{
+	ev := catalog.ChatEvent{
 		Generation:  gen,
 		Channel:     channel,
 		Anonymous:   anon,
-		SendUpdates: []SendStatusUpdate{upd},
+		SendUpdates: []catalog.ChatSendStatusUpdate{upd},
 	}
 	select {
 	case ch <- ev:
@@ -590,7 +576,7 @@ func (m *Manager) emitUpdate(gen uint64, channel string, upd SendStatusUpdate) {
 	}
 }
 
-func (m *Manager) emit(ctx context.Context, ev SessionEvent) {
+func (m *Manager) emit(ctx context.Context, ev catalog.ChatEvent) {
 	if !m.isCurrentGen(ev.Generation) {
 		return
 	}
@@ -619,21 +605,21 @@ func (m *Manager) runSession(ctx context.Context, done chan struct{}, gen uint64
 	defer close(done)
 
 	if err := config.ValidateCredentials(m.opts.Token, m.opts.Username); err != nil {
-		m.emit(ctx, SessionEvent{Generation: gen, Channel: channel, State: StateError, Err: fmt.Errorf("irc credentials: %w", err)})
+		m.emit(ctx, catalog.ChatEvent{Generation: gen, Channel: channel, State: catalog.ChatStateError, Err: fmt.Errorf("irc credentials: %w", err)})
 		return
 	}
 	anon := m.opts.Token == ""
-	roomState := RoomState{FollowersOnly: -1}
+	roomState := catalog.ChatRoomState{FollowersOnly: -1}
 
-	m.emit(ctx, SessionEvent{
+	m.emit(ctx, catalog.ChatEvent{
 		Generation: gen,
 		Channel:    channel,
-		State:      StateConnecting,
+		State:      catalog.ChatStateConnecting,
 		Anonymous:  anon,
 	})
 
 	if !anon && m.opts.Username == "" {
-		m.emit(ctx, SessionEvent{Generation: gen, Channel: channel, State: StateError, Err: ErrAuthentication})
+		m.emit(ctx, catalog.ChatEvent{Generation: gen, Channel: channel, State: catalog.ChatStateError, Err: ErrAuthentication})
 		return
 	}
 
@@ -657,20 +643,20 @@ func (m *Manager) runSession(ctx context.Context, done chan struct{}, gen uint64
 		}
 
 		m.mu.Lock()
-		var failed []SendRequest
+		var failed []catalog.ChatSendRequest
 		if m.gen == gen {
 			m.connected = false
 			failed = m.collectPendingLocked(m.sendCh)
 		}
 		m.mu.Unlock()
-		failedUpdates := make([]SendStatusUpdate, 0, len(failed))
+		failedUpdates := make([]catalog.ChatSendStatusUpdate, 0, len(failed))
 		for _, req := range failed {
-			failedUpdates = append(failedUpdates, SendStatusUpdate{Generation: gen, Channel: channel, Nonce: req.Nonce, Body: req.Body, Status: DeliveryDiscarded, Reason: RejectConnectionLost})
+			failedUpdates = append(failedUpdates, catalog.ChatSendStatusUpdate{Generation: gen, Channel: channel, Nonce: req.Nonce, Body: req.Body, Status: catalog.ChatDeliveryDiscarded, Reason: catalog.ChatRejectConnectionLost})
 		}
 		if errors.Is(err, ErrAuthentication) {
 			refusals++
 			if refusals >= 3 {
-				m.emit(ctx, SessionEvent{Generation: gen, Channel: channel, State: StateError, Err: ErrAuthentication, SendUpdates: failedUpdates})
+				m.emit(ctx, catalog.ChatEvent{Generation: gen, Channel: channel, State: catalog.ChatStateError, Err: ErrAuthentication, SendUpdates: failedUpdates})
 				return
 			}
 		}
@@ -680,10 +666,10 @@ func (m *Manager) runSession(ctx context.Context, done chan struct{}, gen uint64
 			wait = m.opts.MaxBackoff
 		}
 
-		m.emit(ctx, SessionEvent{
+		m.emit(ctx, catalog.ChatEvent{
 			Generation:  gen,
 			Channel:     channel,
-			State:       StateReconnecting,
+			State:       catalog.ChatStateReconnecting,
 			Anonymous:   anon,
 			Err:         err,
 			Attempt:     attempt,
@@ -706,14 +692,14 @@ func (m *Manager) runSession(ctx context.Context, done chan struct{}, gen uint64
 	}
 }
 
-func (m *Manager) matchInFlight(nonce, user string) (SendRequest, bool) {
+func (m *Manager) matchInFlight(nonce, user string) (catalog.ChatSendRequest, bool) {
 	if m.opts.Username == "" || !strings.EqualFold(user, m.opts.Username) {
-		return SendRequest{}, false
+		return catalog.ChatSendRequest{}, false
 	}
 	return m.matchInFlightByUserState(nonce)
 }
 
-func (m *Manager) matchInFlightByUserState(nonce string) (SendRequest, bool) {
+func (m *Manager) matchInFlightByUserState(nonce string) (catalog.ChatSendRequest, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if nonce != "" {
@@ -725,14 +711,14 @@ func (m *Manager) matchInFlightByUserState(nonce string) (SendRequest, bool) {
 			}
 		}
 	}
-	return SendRequest{}, false
+	return catalog.ChatSendRequest{}, false
 }
 
-func (m *Manager) popEarliestInFlight() (SendRequest, bool) {
+func (m *Manager) popEarliestInFlight() (catalog.ChatSendRequest, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(m.inFlight) == 0 {
-		return SendRequest{}, false
+		return catalog.ChatSendRequest{}, false
 	}
 	q := m.inFlight[0]
 	q.stopTimer()
@@ -806,20 +792,20 @@ func randomJustinfanNick() string {
 	return fmt.Sprintf("justinfan%d", n)
 }
 
-func (m *Manager) expireSends(gen uint64, channel string) []SendStatusUpdate {
+func (m *Manager) expireSends(gen uint64, channel string) []catalog.ChatSendStatusUpdate {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.gen != gen {
 		return nil
 	}
 	now := time.Now()
-	var updates []SendStatusUpdate
+	var updates []catalog.ChatSendStatusUpdate
 	expire := func(queue []queuedSend) []queuedSend {
 		kept := queue[:0]
 		for _, q := range queue {
 			if !q.expiresAt.IsZero() && !now.Before(q.expiresAt) {
 				q.stopTimer()
-				updates = append(updates, SendStatusUpdate{Generation: gen, Channel: channel, Nonce: q.req.Nonce, Body: q.req.Body, Status: DeliveryDiscarded, Reason: RejectTimeout})
+				updates = append(updates, catalog.ChatSendStatusUpdate{Generation: gen, Channel: channel, Nonce: q.req.Nonce, Body: q.req.Body, Status: catalog.ChatDeliveryDiscarded, Reason: catalog.ChatRejectTimeout})
 			} else {
 				kept = append(kept, q)
 			}

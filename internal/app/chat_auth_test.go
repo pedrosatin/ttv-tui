@@ -59,7 +59,7 @@ func TestChatAuthFailureRemainsVisible(t *testing.T) {
 				select {
 				case ev := <-mgr.Events():
 					update(mapChatEvent(platform.Twitch, ev))
-					if ev.State == chat.StateError {
+					if ev.State == catalog.ChatStateError {
 						break events
 					}
 				case <-deadline:
