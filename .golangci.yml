@@ -22,7 +22,10 @@ linters:
   settings:
     exhaustive:
       # Despachos de tecla tratam só uma parte das ações de propósito.
-      ignore-types: "internal/ui\\.actionID$|bubbletea\\.KeyType$|syscall\\.Errno$"
+      ignore-types:
+        - 'internal/ui\.actionID$'
+        - 'bubbletea\.KeyType$'
+        - 'syscall\.Errno$'
       default-signifies-exhaustive: true
     gochecksumtype:
       default-signifies-exhaustive: false
