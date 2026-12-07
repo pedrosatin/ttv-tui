@@ -2,13 +2,14 @@ package ui
 
 import (
 	"errors"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
@@ -205,7 +206,7 @@ func TestQuickFilterTogglesLeaveTheLastStateOnDisk(t *testing.T) {
 		return nil
 	}
 	m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'l'}})
-	for m.list.prefs.menuItems[m.list.prefs.menuIndex].Kind != filterMenuLang {
+	for !isLangRow(m.list.prefs.menuItems[m.list.prefs.menuIndex]) {
 		m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyDown})
 	}
 	m, first := pressKey(m, tea.KeyMsg{Type: tea.KeyEnter})

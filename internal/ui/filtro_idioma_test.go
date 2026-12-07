@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/pedrosatin/ttv-tui/internal/i18n"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/i18n"
 
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )

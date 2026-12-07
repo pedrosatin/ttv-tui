@@ -4,11 +4,12 @@ package windowscenarios
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/fixture"
-	"github.com/pedrosatin/ttv-tui/internal/ui"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/fixture"
+	"github.com/pedrosatin/ttv-tui/internal/ui"
 )
 
 func TestJanelaAlturaEFundoDoChat(t *testing.T) {

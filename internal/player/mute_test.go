@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // waitMuted waits for the session's mute to reach want, from an event or the
@@ -57,7 +59,7 @@ func TestSetMuteReachesMpv(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	if err := mgr.SetMute(true); err != nil {
 		t.Fatalf("SetMute(true): %v", err)
 	}
@@ -89,7 +91,7 @@ func TestToggleMuteReachesMpvAndEvents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	if mgr.Muted() {
 		t.Fatal("a session starts muted with nothing asking for it")
 	}
@@ -120,7 +122,7 @@ func TestMuteFollowsToTheNextChannel(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Start(%s): %v", login, err)
 		}
-		_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+		_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 		return gen
 	}
 
@@ -132,7 +134,7 @@ func TestMuteFollowsToTheNextChannel(t *testing.T) {
 
 	gen = start("alanzoka")
 	waitMuted(t, mgr, gen, true, 3*time.Second)
-	waitCommandsSettled(t, mgr, StatePlaying, 5*time.Second)
+	waitCommandsSettled(t, mgr, catalog.PlayerStatePlaying, 5*time.Second)
 	if got := muteCommands(t, cmdLog); len(got) != 2 || got[1] != "true" {
 		t.Fatalf("mute commands = %v, want the toggle and the new session's baseline", got)
 	}
@@ -142,7 +144,7 @@ func TestMuteFollowsToTheNextChannel(t *testing.T) {
 	}
 	waitMuted(t, mgr, gen, false, 3*time.Second)
 	start("gaules")
-	waitCommandsSettled(t, mgr, StatePlaying, 5*time.Second)
+	waitCommandsSettled(t, mgr, catalog.PlayerStatePlaying, 5*time.Second)
 	if mgr.Muted() {
 		t.Fatal("unmuted before the switch, muted after it")
 	}
@@ -190,7 +192,7 @@ func TestQuickDoubleMuteEndsWhereItStarted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 
 	if err := mgr.ToggleMute(); err != nil {
 		t.Fatalf("first m: %v", err)
@@ -199,7 +201,7 @@ func TestQuickDoubleMuteEndsWhereItStarted(t *testing.T) {
 		t.Fatalf("second m: %v", err)
 	}
 	waitCommands(t, cmdLog, 3*time.Second, `["set_property","mute",true]`, `["set_property","mute",false]`)
-	waitCommandsSettled(t, mgr, StatePlaying, 5*time.Second)
+	waitCommandsSettled(t, mgr, catalog.PlayerStatePlaying, 5*time.Second)
 	if got := muteCommands(t, cmdLog); len(got) != 2 || got[0] != "true" || got[1] != "false" {
 		t.Fatalf("mute commands = %v, want [true false]", got)
 	}

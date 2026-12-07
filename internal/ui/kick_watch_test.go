@@ -210,7 +210,7 @@ func TestPasteKickURL_OpensWithReadOnlyChatAndChannelState(t *testing.T) {
 				t.Fatalf("pending recents = %+v, want the live channel with its title", got)
 			}
 
-			updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "kick:gaules", Volume: 100})
+			updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "kick:gaules", Volume: 100})
 			m = updated.(Model)
 			updated, _ = m.Update(chatLine(1, platform.Kick, "gaules", "salve"))
 			m = updated.(Model)
@@ -307,7 +307,7 @@ func TestChatErrorReasons_AreExplained(t *testing.T) {
 			m := resize(newClassicModel(cat, WithChat(fc)), 140, 24)
 			m = selectChannel(t, m, catalog.Channel{Platform: platform.Kick, Login: "gaules", URL: "https://kick.com/gaules"})
 			updated, _ := m.Update(ChatEventMsg{
-				Generation: 1, Platform: platform.Kick, Channel: "gaules", State: ChatStateError,
+				Generation: 1, Platform: platform.Kick, Channel: "gaules", State: catalog.ChatStateError,
 				ErrText: "kick channel [Bloqueio] (HTTP 403): request refused by the site", ErrReason: reason,
 			})
 			m = updated.(Model)
@@ -328,7 +328,7 @@ func TestChatErrorReasons_AreExplained(t *testing.T) {
 
 	m := resize(newClassicModel(mustCatalog(t, i18n.LangEN), WithChat(&fakeChat{})), 140, 24)
 	m = selectChannel(t, m, catalog.Channel{Platform: platform.Twitch, Login: "gaules"})
-	updated, _ := m.Update(ChatEventMsg{Generation: 1, Channel: "gaules", State: ChatStateError, ErrText: "dial tcp: connection refused"})
+	updated, _ := m.Update(ChatEventMsg{Generation: 1, Channel: "gaules", State: catalog.ChatStateError, ErrText: "dial tcp: connection refused"})
 	if view := ansi.Strip(updated.(Model).View()); !strings.Contains(view, "connection refused") {
 		t.Errorf("an error with no reason lost its text:\n%s", view)
 	}
@@ -366,7 +366,7 @@ func TestBlockedErrorsHaveTheirOwnText(t *testing.T) {
 	for _, lang := range []string{i18n.LangEN, i18n.LangPTBR} {
 		cat := mustCatalog(t, lang)
 		m := newClassicModel(cat)
-		m.player.state, m.player.failure = PlayerStateError, PlayerFailureBlocked
+		m.player.state, m.player.failure = catalog.PlayerStateError, catalog.PlayerFailureBlocked
 		if got := m.playerFailureText(); got != CatalogText(cat, "player.fail.blocked") || strings.Contains(got, CatalogText(cat, "player.fail.network")) {
 			t.Errorf("%s: playerFailureText = %q, want the blocked text", lang, got)
 		}
@@ -389,7 +389,7 @@ func TestStatusBar_RoomNameDoesNotReplaceThePlayerStatus(t *testing.T) {
 		m = drainAll(t, m, cmd)
 		// The first playing state brings the one-time notice about the mpv
 		// window, which pushes the player status into the parts that may not fit.
-		updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "kick:gaules", Volume: 100})
+		updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "kick:gaules", Volume: 100})
 		m = updated.(Model)
 		updated, _ = m.Update(chatLine(1, platform.Kick, "gaules", "salve"))
 		m = updated.(Model)

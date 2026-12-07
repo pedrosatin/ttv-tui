@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
@@ -22,12 +24,12 @@ func TestCenarioTeclaMMuda(t *testing.T) {
 	eachSize(t, "tecla-m-muda", func(t *testing.T, width, height int) Model {
 		m, w := newScenarioClassic(t, width, height)
 		m = play(t, m, "ctrl+f gaules enter enter")
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 		m = play(t, m, "m")
 		if w.playback.muteToggles != 1 {
 			t.Fatalf("m pediu %d trocas de mudo, quer 1", w.playback.muteToggles)
 		}
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100, Muted: true})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100, Muted: true})
 		if bar := statusLine(m); !strings.Contains(bar, "mudo") || strings.Contains(bar, "vol 100") {
 			t.Fatalf("barra com o player mudo: %q", bar)
 		}
@@ -51,7 +53,7 @@ func TestTeclaMSemPlayer(t *testing.T) {
 func TestTeclaMNaEscritaEhTexto(t *testing.T) {
 	m, w := newScenarioClassic(t, 80, 24)
 	m = play(t, m, "ctrl+f gaules enter enter")
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = chatLines(t, m, [2]string{"Fulano", "oi"})
 	m = play(t, m, "i m")
 	if w.playback.muteToggles != 0 || m.chat.composeDraft != "m" {
@@ -94,10 +96,10 @@ func TestCenarioJanelaAbrindoCanal(t *testing.T) {
 	eachSize(t, "janela-abrindo-canal", func(t *testing.T, width, height int) Model {
 		m, _ := hostedScenarioClassic(t, width, height)
 		m = play(t, m, "ctrl+f gaules enter enter")
-		if m.PlayerState() != PlayerStateStarting || !strings.Contains(screen(m), "Abrindo gaules…") {
+		if m.PlayerState() != catalog.PlayerStateStarting || !strings.Contains(screen(m), "Abrindo gaules…") {
 			t.Fatalf("player %s, tela:\n%s", m.PlayerState(), screen(m))
 		}
-		playing := feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+		playing := feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 		if strings.Contains(screen(playing), "Abrindo") {
 			t.Fatalf("o aviso de abertura ficou com o vídeo tocando:\n%s", screen(playing))
 		}
@@ -176,7 +178,7 @@ func TestCenarioBarraComListaDaKick(t *testing.T) {
 		m.timer = scenarioTimer
 		m = feed(t, m, tea.WindowSizeMsg{Width: width, Height: height})
 		m = openFirst(t, m)
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "twitchone", Volume: 100})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "twitchone", Volume: 100})
 		m = play(t, m, "p")
 		bar := statusLine(m)
 		for _, want := range []string{"Reproduzindo twitchone", "Foco: lista", "Ctrl+Q sair"} {

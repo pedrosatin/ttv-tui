@@ -17,7 +17,7 @@ func overlayMinimo(t *testing.T, width, height int, hasToken bool) Model {
 	m, w := hostedScenarioClassic(t, width, height)
 	w.chat.hasToken = hasToken
 	m = play(t, m, "ctrl+f gaules enter enter ctrl+o")
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = chatLines(t, m, [2]string{"Fulano", "salve, chat"}, [2]string{"Ciclana", "que jogada"})
 	available := m.height - 1 - m.footerRows()
 	for range available {
@@ -88,7 +88,7 @@ func TestChatSobrepostoMinimoEscrevendoComAvisoLongo(t *testing.T) {
 func TestChatPainelCurtoCedeAntesDasMensagens(t *testing.T) {
 	m := overlayMinimo(t, 80, 24, true)
 	m = play(t, m, "i /ban enter")
-	m = feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: ChatStateError, ErrText: "falha longa o bastante para ocupar duas linhas"})
+	m = feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: catalog.ChatStateError, ErrText: "falha longa o bastante para ocupar duas linhas"})
 	_, chatW, _ := m.hostedWidths()
 	lines := m.renderChatLines(4, chatW)
 	got := ansi.Strip(strings.Join(lines, "\n"))

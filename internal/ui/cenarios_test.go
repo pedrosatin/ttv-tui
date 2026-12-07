@@ -44,7 +44,7 @@ func TestCenarioBuscaEAbreCanal(t *testing.T) {
 			t.Fatalf("chat entrou em %q, quer gaules", w.chat.joined)
 		}
 
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 		return chatLines(t, m,
 			[2]string{"Fulano", "salve, chat"},
 			[2]string{"Ciclana", "que jogada"},

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestLongLineThenOffline(t *testing.T) {
@@ -18,7 +20,7 @@ func TestLongLineThenOffline(t *testing.T) {
 	pid := mgr.session.Pid()
 	mgr.mu.Unlock()
 	ev := waitError(t, mgr, gen, 3*time.Second)
-	if ev.Failure != FailureOffline {
+	if ev.Failure != catalog.PlayerFailureOffline {
 		t.Fatalf("falha = %q, esperado offline", ev.Failure)
 	}
 	deadline := time.Now().Add(3 * time.Second)

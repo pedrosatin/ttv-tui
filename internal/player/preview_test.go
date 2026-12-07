@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestPreviewCommandArgv(t *testing.T) {
@@ -155,7 +157,7 @@ exit 1
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateError, 10*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateError, 10*time.Second)
 
 	pwd, err := os.ReadFile(script + ".pwd")
 	if err != nil {
@@ -202,7 +204,7 @@ func TestPreviewStopLeavesNoOrphan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	mgr.mu.Lock()
 	pid := 0
 	if mgr.session != nil {
@@ -233,7 +235,7 @@ func TestPreviewCloseLeavesNoOrphan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	mgr.mu.Lock()
 	pid := 0
 	if mgr.session != nil {

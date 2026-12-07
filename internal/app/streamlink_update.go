@@ -6,6 +6,8 @@ import (
 	"io"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/pedrosatin/ttv-tui/internal/components"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 	"github.com/pedrosatin/ttv-tui/internal/player"
@@ -126,20 +128,20 @@ func (b *playbackBridge) observePlayer(ev player.Event) {
 		return
 	}
 	switch {
-	case ev.State == player.StatePlaying && !confirmed:
+	case ev.State == catalog.PlayerStatePlaying && !confirmed:
 		b.mu.Lock()
 		b.confirmedVersion = res.Version
 		b.mu.Unlock()
 		b.background(func(ctx context.Context) {
 			_ = b.downloader().ConfirmStreamlink(ctx, res.Version)
 		})
-	case ev.State == player.StateError && ev.Failure.BlamesStreamlink() && !confirmed:
+	case ev.State == catalog.PlayerStateError && ev.Failure.BlamesStreamlink() && !confirmed:
 		// confirmed is set in memory as soon as the version plays, before the
 		// background ConfirmStreamlink reaches the disk: checking it here keeps
 		// a failure right after the first playback from marking a good
 		// version bad.
 		b.rollbackAsync(res.Version)
-	case ev.State == player.StateError && ev.Failure == player.FailureUnrecognizedExit && !confirmed:
+	case ev.State == catalog.PlayerStateError && ev.Failure == catalog.PlayerFailureUnrecognizedExit && !confirmed:
 		// Login/Identity may be a URL; RecordUnrecognizedExit stores only an
 		// opaque canonical hash (never userinfo or query).
 		channel := ev.Login
@@ -165,7 +167,7 @@ func (b *playbackBridge) rollbackAsync(version string) {
 }
 
 // rollback marks version bad and switches the next playback to the previous
-// version. Only a failure of the build counts (player.Failure.BlamesStreamlink):
+// version. Only a failure of the build counts (catalog.PlayerFailure.BlamesStreamlink):
 // an offline channel, the network or an unsupported URL never get here. A
 // version that is not on trial, or with nothing to go back to, is left alone.
 func (b *playbackBridge) rollback(ctx context.Context, version string) {

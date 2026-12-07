@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -84,7 +86,7 @@ func (m Model) focusHelpSection() helpSection {
 		return sectionSearch
 	case m.chat.composing && m.Focus() == FocusChat:
 		return sectionChat
-	case m.player.state == PlayerStateError && m.player.errorLine() != "":
+	case m.player.state == catalog.PlayerStateError && m.player.errorLine() != "":
 		return sectionSettings
 	case m.Focus() == FocusChat:
 		return sectionChat
@@ -196,9 +198,9 @@ func (m Model) settingsEntries() []helpEntry {
 	if line := m.player.errorLine(); line != "" {
 		out = append(out, info(fmt.Sprintf(m.t("help.player_error"), line)))
 		// Same priority as the status bar: streamlink first, then mpv.
-		if hint := m.manualInstallHint(); (m.player.failure == PlayerFailureStreamlinkMissing || m.player.downloadFailed) && hint != "" {
+		if hint := m.manualInstallHint(); (m.player.failure == catalog.PlayerFailureStreamlinkMissing || m.player.downloadFailed) && hint != "" {
 			out = append(out, info(hint))
-		} else if hint := m.manualInstallMPVHint(); m.player.failure == PlayerFailureMPVMissing && hint != "" {
+		} else if hint := m.manualInstallMPVHint(); m.player.failure == catalog.PlayerFailureMPVMissing && hint != "" {
 			out = append(out, info(hint))
 		}
 	}
@@ -327,6 +329,7 @@ func (m Model) helpContextLabel(c helpContext) string {
 		if m.hosted.host == nil {
 			return m.t("help.ctx.window_only")
 		}
+	case ctxAny:
 	}
 	return ""
 }

@@ -11,40 +11,6 @@ import (
 	"github.com/pedrosatin/ttv-tui/internal/platform"
 )
 
-// PlayerState is the UI-facing playback status shown in the status bar.
-// Values mirror internal/player states without importing that package.
-type PlayerState string
-
-const (
-	PlayerStateNone     PlayerState = ""
-	PlayerStateStarting PlayerState = "iniciando"
-	PlayerStatePlaying  PlayerState = "tocando"
-	PlayerStatePaused   PlayerState = "pausado"
-	PlayerStateBreak    PlayerState = "intervalo"
-	PlayerStateError    PlayerState = "erro"
-	PlayerStateEnded    PlayerState = "encerrado"
-)
-
-// PlayerFailure classifies a player error. Values mirror internal/player
-// failure classes without importing that package.
-type PlayerFailure string
-
-const (
-	PlayerFailureNone              PlayerFailure = ""
-	PlayerFailureOffline           PlayerFailure = "offline"
-	PlayerFailureNetwork           PlayerFailure = "network"
-	PlayerFailureTimeout           PlayerFailure = "timeout"
-	PlayerFailureStreamlinkMissing PlayerFailure = "streamlink_missing"
-	PlayerFailureMPVMissing        PlayerFailure = "mpv_missing"
-	PlayerFailureNoPlugin          PlayerFailure = "no_plugin"
-	PlayerFailureBlocked           PlayerFailure = "blocked"
-	PlayerFailureBrowserMissing    PlayerFailure = "browser_missing"
-	PlayerFailureVOD               PlayerFailure = "vod"
-	PlayerFailureBotCheck          PlayerFailure = "bot_check"
-	PlayerFailureLoginRequired     PlayerFailure = "login_required"
-	PlayerFailureUnknown           PlayerFailure = "unknown"
-)
-
 // PlayTarget describes what to play: a catalog.Channel carrying identity, platform, and optional stream URL.
 type PlayTarget struct {
 	Channel catalog.Channel
@@ -58,7 +24,7 @@ type PlayTarget struct {
 // is older than the active playback generation.
 type PlayerStatusMsg struct {
 	Generation   uint64
-	State        PlayerState
+	State        catalog.PlayerState
 	Login        string
 	LastLine     string
 	BreakElapsed time.Duration
@@ -67,7 +33,7 @@ type PlayerStatusMsg struct {
 	Muted bool
 	// Failure classifies a PlayerStateError message; LastLine keeps the
 	// original line as technical detail.
-	Failure PlayerFailure
+	Failure catalog.PlayerFailure
 	// Selection is set only on the reply of Playback.Start: the selection it
 	// was asked for. During a switch the UI takes only the reply of the latest
 	// one, and ignores pump events from the previous channel.
@@ -140,7 +106,7 @@ func WithPlayback(p Playback) Option {
 }
 
 // PlayerState returns the current UI-facing player state.
-func (m Model) PlayerState() PlayerState {
+func (m Model) PlayerState() catalog.PlayerState {
 	return m.player.state
 }
 
@@ -181,24 +147,24 @@ func (m Model) playerStatusText() string {
 // playerStatusBase is the player state without the volume.
 func (m Model) playerStatusBase() string {
 	switch m.player.state {
-	case PlayerStateStarting:
+	case catalog.PlayerStateStarting:
 		if m.player.login == "" {
 			return m.t("player.starting")
 		}
 		return fmt.Sprintf(m.t("player.starting_channel"), m.playerLabel())
-	case PlayerStatePlaying:
+	case catalog.PlayerStatePlaying:
 		return fmt.Sprintf(m.t("player.playing"), m.playerLabel())
-	case PlayerStatePaused:
+	case catalog.PlayerStatePaused:
 		return fmt.Sprintf(m.t("player.paused"), m.playerLabel())
-	case PlayerStateBreak:
+	case catalog.PlayerStateBreak:
 		sec := int(m.player.breakElapsed.Seconds())
 		if sec < 0 {
 			sec = 0
 		}
 		return fmt.Sprintf(m.t("player.break"), sec)
-	case PlayerStateError:
+	case catalog.PlayerStateError:
 		return m.playerFailureText()
-	case PlayerStateEnded:
+	case catalog.PlayerStateEnded:
 		return m.t("player.ended")
 	default:
 		return ""
@@ -235,7 +201,7 @@ func (m Model) playerLabel() string {
 // when the player has no volume to report.
 func (m Model) playerVolumeText() string {
 	switch m.player.state {
-	case PlayerStatePlaying, PlayerStatePaused, PlayerStateBreak, PlayerStateStarting:
+	case catalog.PlayerStatePlaying, catalog.PlayerStatePaused, catalog.PlayerStateBreak, catalog.PlayerStateStarting:
 		if m.player.muted {
 			return m.t("player.muted")
 		}
@@ -252,7 +218,7 @@ func (p playbackState) windowNoticeShown() bool {
 		return false
 	}
 	switch p.state {
-	case PlayerStatePlaying, PlayerStatePaused, PlayerStateBreak:
+	case catalog.PlayerStatePlaying, catalog.PlayerStatePaused, catalog.PlayerStateBreak:
 		return true
 	default:
 		return false
@@ -266,7 +232,7 @@ func (m Model) PlayerWindowNotice() bool {
 }
 
 // PlayerFailure returns the classified cause of the current player error.
-func (m Model) PlayerFailure() PlayerFailure {
+func (m Model) PlayerFailure() catalog.PlayerFailure {
 	return m.player.failure
 }
 
@@ -274,27 +240,27 @@ func (m Model) PlayerFailure() PlayerFailure {
 // the next step, never the raw streamlink line.
 func (m Model) playerFailureText() string {
 	switch m.player.failure {
-	case PlayerFailureOffline:
+	case catalog.PlayerFailureOffline:
 		return m.t("player.fail.offline")
-	case PlayerFailureNetwork:
+	case catalog.PlayerFailureNetwork:
 		return m.t("player.fail.network")
-	case PlayerFailureTimeout:
+	case catalog.PlayerFailureTimeout:
 		return m.t("player.fail.timeout")
-	case PlayerFailureStreamlinkMissing:
+	case catalog.PlayerFailureStreamlinkMissing:
 		return m.t("player.fail.streamlink_missing")
-	case PlayerFailureMPVMissing:
+	case catalog.PlayerFailureMPVMissing:
 		return m.t("player.fail.mpv_missing")
-	case PlayerFailureNoPlugin:
+	case catalog.PlayerFailureNoPlugin:
 		return m.t("player.fail.no_plugin")
-	case PlayerFailureBlocked:
+	case catalog.PlayerFailureBlocked:
 		return m.t("player.fail.blocked")
-	case PlayerFailureBrowserMissing:
+	case catalog.PlayerFailureBrowserMissing:
 		return m.t("player.fail.browser_missing")
-	case PlayerFailureVOD:
+	case catalog.PlayerFailureVOD:
 		return m.t("player.fail.vod")
-	case PlayerFailureBotCheck:
+	case catalog.PlayerFailureBotCheck:
 		return m.t("player.fail.bot_check")
-	case PlayerFailureLoginRequired:
+	case catalog.PlayerFailureLoginRequired:
 		return m.t("player.fail.login_required")
 	default:
 		return m.t("player.fail.unknown")
@@ -329,8 +295,8 @@ func (m Model) retryPlayback() (tea.Model, tea.Cmd) {
 	if target.Channel.URL == "" && target.Channel.Login == "" && target.Channel.ID == "" {
 		target = PlayTarget{Channel: catalog.Channel{Platform: platform.Twitch, Login: m.player.login}}
 	}
-	m.player.state = PlayerStateStarting
-	m.player.failure = PlayerFailureNone
+	m.player.state = catalog.PlayerStateStarting
+	m.player.failure = catalog.PlayerFailureNone
 	m.player.lastLine = ""
 	m.player.breakElapsed = 0
 	m.player.selection++

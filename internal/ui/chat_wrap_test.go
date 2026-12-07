@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/chat"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
@@ -14,7 +16,7 @@ const longChatBody = "essa jogada foi simplesmente absurda, ninguém esperava o 
 	"e agora a final vai para o mapa decisivo com a torcida inteira de pé"
 
 // withChatMessages replaces the chat buffer with msgs (generation filled in).
-func withChatMessages(t *testing.T, m Model, msgs ...ChatMessage) Model {
+func withChatMessages(t *testing.T, m Model, msgs ...catalog.ChatMessage) Model {
 	t.Helper()
 	m = withMessages(t, m, 0)
 	for i := range msgs {
@@ -85,7 +87,7 @@ func TestLongChatMessageWrapsWholeAt80Columns(t *testing.T) {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			m, _, _ := setupTwoPanelModel(t)
 			m = resize(m, width, 20)
-			m = withChatMessages(t, m, ChatMessage{
+			m = withChatMessages(t, m, catalog.ChatMessage{
 				Kind: chat.MessageChat, ID: "long", User: "torcedor", DisplayName: "Torcedor", Body: longChatBody,
 			})
 
@@ -115,7 +117,7 @@ func TestWrappedEmojiAndCJKKeepColumnsAligned(t *testing.T) {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			m, _, _ := setupTwoPanelModel(t)
 			m = resize(m, width, 16)
-			m = withChatMessages(t, m, ChatMessage{
+			m = withChatMessages(t, m, catalog.ChatMessage{
 				Kind: chat.MessageChat, ID: "cjk", User: "unicodefan", DisplayName: "日本語ユーザー🎌", Body: body,
 			})
 			assertRowsFit(t, m)
@@ -135,9 +137,9 @@ func TestWrappedEmojiAndCJKKeepColumnsAligned(t *testing.T) {
 func TestChatHeightBudgetKeepsInputAndStatus(t *testing.T) {
 	m, _, _ := setupTwoPanelModel(t)
 	m = resize(m, 80, 14)
-	msgs := make([]ChatMessage, 0, 40)
+	msgs := make([]catalog.ChatMessage, 0, 40)
 	for i := 0; i < 40; i++ {
-		msgs = append(msgs, ChatMessage{
+		msgs = append(msgs, catalog.ChatMessage{
 			Kind: chat.MessageChat, ID: fmt.Sprintf("l%d", i), User: "u", DisplayName: "User",
 			Body: fmt.Sprintf("mensagem %02d %s", i, longChatBody),
 		})
@@ -191,7 +193,7 @@ func TestRejectedSendWrapsWithReasonInBothLanguages(t *testing.T) {
 				}
 				m.catalog = cat
 				m = resize(m, width, 16)
-				m = withChatMessages(t, m, ChatMessage{
+				m = withChatMessages(t, m, catalog.ChatMessage{
 					Kind: chat.MessageChat, ID: "own", User: "pedrosatin", DisplayName: "pedrosatin",
 					Body: longChatBody, Delivery: chat.DeliveryRejected, RejectReason: chat.RejectSlowMode,
 				})
@@ -261,8 +263,8 @@ func TestActionAndHighlightWrapKeepLeadOnFirstRow(t *testing.T) {
 	m, _, _ := setupTwoPanelModel(t)
 	m = resize(m, 80, 20)
 	m = withChatMessages(t, m,
-		ChatMessage{Kind: chat.MessageChat, ID: "a", User: "acao", DisplayName: "Acao", Body: longChatBody, Action: true},
-		ChatMessage{Kind: chat.MessageChat, ID: "h", User: "dest", DisplayName: "Dest", Body: longChatBody, Highlighted: true},
+		catalog.ChatMessage{Kind: chat.MessageChat, ID: "a", User: "acao", DisplayName: "Acao", Body: longChatBody, Action: true},
+		catalog.ChatMessage{Kind: chat.MessageChat, ID: "h", User: "dest", DisplayName: "Dest", Body: longChatBody, Highlighted: true},
 	)
 	col := chatColumn(t, m)
 	action := messageBlock(t, col, "* Acao")
@@ -327,7 +329,7 @@ func TestLongURLTokenWrapsWithoutEllipsis(t *testing.T) {
 			m, _, _ := setupTwoPanelModel(t)
 			m = resize(m, width, 28)
 			_, chatW := m.panelWidths()
-			m = withChatMessages(t, m, ChatMessage{
+			m = withChatMessages(t, m, catalog.ChatMessage{
 				Kind: chat.MessageChat, ID: "url", User: "linkbot", DisplayName: "LinkBot",
 				Body: longURLBody,
 			})
@@ -360,7 +362,7 @@ func TestMixedTextURLEmojiWrapsWithoutEllipsis(t *testing.T) {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			m, _, _ := setupTwoPanelModel(t)
 			m = resize(m, width, 28)
-			m = withChatMessages(t, m, ChatMessage{
+			m = withChatMessages(t, m, catalog.ChatMessage{
 				Kind: chat.MessageChat, ID: "mix", User: "mix", DisplayName: "MixUser🎌",
 				Color: "#FF69B4", Body: body,
 			})
@@ -382,9 +384,9 @@ func TestLongTokenHeightBudgetKeepsFooter(t *testing.T) {
 	m = resize(m, 80, 14)
 	// Each body wraps across several rows; the newest message may contribute only
 	// its last rows when it alone fills the budget, so mark the tail uniquely.
-	msgs := make([]ChatMessage, 0, 25)
+	msgs := make([]catalog.ChatMessage, 0, 25)
 	for i := 0; i < 25; i++ {
-		msgs = append(msgs, ChatMessage{
+		msgs = append(msgs, catalog.ChatMessage{
 			Kind: chat.MessageChat, ID: fmt.Sprintf("u%d", i), User: "u", DisplayName: "User",
 			Body: fmt.Sprintf("msg%02d %s#tail%02d", i, longURLBody, i),
 		})
@@ -468,7 +470,7 @@ func TestWrapChatRowRejectsEllipsisRegression(t *testing.T) {
 func TestCapturePTY80LongURLWrap(t *testing.T) {
 	m, _, _ := setupTwoPanelModel(t)
 	m = resize(m, 80, 24)
-	m = withChatMessages(t, m, ChatMessage{
+	m = withChatMessages(t, m, catalog.ChatMessage{
 		Kind: chat.MessageChat, ID: "url", User: "linkbot", DisplayName: "LinkBot",
 		Body: "cole: " + longURLBody,
 	})

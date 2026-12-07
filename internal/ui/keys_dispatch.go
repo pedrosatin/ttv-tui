@@ -3,6 +3,8 @@ package ui
 import (
 	"strings"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -101,7 +103,7 @@ func (m Model) keyStopVideo() (tea.Model, tea.Cmd) {
 			cmds = append(cmds, stop)
 		}
 	}
-	if m.player.state == PlayerStateNone || m.player.state == PlayerStateEnded {
+	if m.player.state == catalog.PlayerStateNone || m.player.state == catalog.PlayerStateEnded {
 		return m, tea.Sequence(cmds...)
 	}
 	m.player.stopAfterStart = m.player.awaiting != 0
@@ -120,7 +122,7 @@ func (m Model) keyReconnectChat() (tea.Model, tea.Cmd) {
 		m.warnStatus(m.t("layout.no_chat"))
 		return m, nil
 	}
-	m.chat.panel.state = ChatStateConnecting
+	m.chat.panel.state = catalog.ChatStateConnecting
 	m.chat.panel.switching = true
 	return m, m.chat.session.Reconnect()
 }
@@ -357,7 +359,7 @@ func (m Model) keySearch() (tea.Model, tea.Cmd) {
 // canRetryPlayer reports whether r restarts the player. A player error takes
 // precedence over a list error, as in the status bar lead.
 func (m Model) canRetryPlayer() bool {
-	return m.player.state == PlayerStateError && m.playback != nil && m.player.login != ""
+	return m.player.state == catalog.PlayerStateError && m.playback != nil && m.player.login != ""
 }
 
 func (m Model) keyRetry() (tea.Model, tea.Cmd) {

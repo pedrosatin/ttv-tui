@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // SetMute without a session must still record keptMuted so a later Start opens
@@ -23,7 +25,7 @@ func TestSetMuteWithoutSessionUpdatesKeptMuted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	waitMuted(t, mgr, gen, true, 3*time.Second)
 
 	mgr.Stop()
@@ -34,8 +36,8 @@ func TestSetMuteWithoutSessionUpdatesKeptMuted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start after restore: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
-	waitCommandsSettled(t, mgr, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+	waitCommandsSettled(t, mgr, catalog.PlayerStatePlaying, 5*time.Second)
 	if mgr.Muted() {
 		t.Fatal("Restore via SetMute(false) without session left the next start muted")
 	}
@@ -52,7 +54,7 @@ func TestRestoreMuteAfterStopClearsInheritance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	if err := mgr.SetMute(true); err != nil {
 		t.Fatalf("SetMute(true): %v", err)
 	}
@@ -68,8 +70,8 @@ func TestRestoreMuteAfterStopClearsInheritance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
-	waitCommandsSettled(t, mgr, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+	waitCommandsSettled(t, mgr, catalog.PlayerStatePlaying, 5*time.Second)
 	if mgr.Muted() {
 		t.Fatal("next session started muted after Mute→Stop→SetMute(false)")
 	}
@@ -87,7 +89,7 @@ func TestRestoreThenImmediateStopDoesNotInheritMute(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	if err := mgr.SetMute(true); err != nil {
 		t.Fatalf("SetMute(true): %v", err)
 	}
@@ -102,8 +104,8 @@ func TestRestoreThenImmediateStopDoesNotInheritMute(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
-	waitCommandsSettled(t, mgr, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+	waitCommandsSettled(t, mgr, catalog.PlayerStatePlaying, 5*time.Second)
 	if mgr.Muted() {
 		t.Fatal("next session started muted after Restore→Stop before mpv replied")
 	}
@@ -121,7 +123,7 @@ func TestRestoreOnEndedSessionDoesNotInheritMute(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	if err := mgr.SetMute(true); err != nil {
 		t.Fatalf("SetMute(true): %v", err)
 	}
@@ -150,7 +152,7 @@ func TestRestoreOnEndedSessionDoesNotInheritMute(t *testing.T) {
 		}
 		sess.mu.Lock()
 		defer sess.mu.Unlock()
-		return sess.state == StateEnded || sess.state == StateError
+		return sess.state == catalog.PlayerStateEnded || sess.state == catalog.PlayerStateError
 	}) {
 		t.Fatal("session did not end after the player was killed")
 	}
@@ -163,8 +165,8 @@ func TestRestoreOnEndedSessionDoesNotInheritMute(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
-	waitCommandsSettled(t, mgr, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+	waitCommandsSettled(t, mgr, catalog.PlayerStatePlaying, 5*time.Second)
 	if mgr.Muted() {
 		t.Fatal("next session started muted after the main ended under the preview")
 	}

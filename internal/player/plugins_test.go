@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestCheckPluginName(t *testing.T) {
@@ -191,7 +193,7 @@ exit 1
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateError, 10*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateError, 10*time.Second)
 
 	args, err := os.ReadFile(script + ".out")
 	if err != nil {
@@ -223,7 +225,7 @@ exit 1
 	if err != nil {
 		t.Fatalf("Start without plugins: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateError, 10*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateError, 10*time.Second)
 	args, err = os.ReadFile(script + ".out")
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +241,7 @@ exit 1
 	if err != nil {
 		t.Fatalf("Start with an unwritable plugin: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateError, 10*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateError, 10*time.Second)
 	args, err = os.ReadFile(script + ".out")
 	if err != nil {
 		t.Fatalf("streamlink did not run with an unwritable plugin: %v", err)
@@ -289,17 +291,17 @@ func TestPluginFallbackLineIsNotedNotClassified(t *testing.T) {
 	}
 	var notes []string
 	s.cfg.Note = func(n string) { notes = append(notes, n) }
-	s.state = StatePlaying
+	s.state = catalog.PlayerStatePlaying
 	s.handleLine("Traceback (most recent call last):")
 	s.handleLine(line)
 	s.handleLine("[stream.hls][info] Filtering out segments and pausing stream output")
-	if s.failClass == FailureStreamlinkBroken {
+	if s.failClass == catalog.PlayerFailureStreamlinkBroken {
 		t.Fatalf("fallback line classified as %q (line %q)", s.failClass, s.failLine)
 	}
 	if !slices.Contains(notes, "player: "+line) {
 		t.Fatalf("notes = %q, want the fallback line", notes)
 	}
-	if s.state != StateBreak {
+	if s.state != catalog.PlayerStateBreak {
 		t.Fatalf("state = %q, want the ad hold after the fallback line", s.state)
 	}
 }

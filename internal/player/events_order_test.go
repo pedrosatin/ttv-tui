@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // emitRace records what a bare Session emits. The first event in state at is
@@ -15,11 +17,11 @@ import (
 // before the held event is delivered; if it is held, other has to wait for it.
 type emitRace struct {
 	mu     sync.Mutex
-	states []State
+	states []catalog.PlayerState
 	done   chan struct{}
 }
 
-func holdEmitAt(s *Session, at State, other func()) *emitRace {
+func holdEmitAt(s *Session, at catalog.PlayerState, other func()) *emitRace {
 	r := &emitRace{done: make(chan struct{})}
 	var fired atomic.Bool
 	s.cfg.Emit = func(ev Event) {
@@ -52,12 +54,12 @@ func (r *emitRace) got() string {
 // mpv confirming playback and streamlink exiting race; the UI must not get
 // "playing" after "ended".
 func TestEventsLeaveInStateOrderPlayingThenEnded(t *testing.T) {
-	s := &Session{cfg: sessionConfig{Generation: 3, Target: testTarget("x")}, state: StateStarting}
-	r := holdEmitAt(s, StatePlaying, func() {
-		s.transition(StateEnded, EndReasonStreamlinkExit, "")
+	s := &Session{cfg: sessionConfig{Generation: 3, Target: testTarget("x")}, state: catalog.PlayerStateStarting}
+	r := holdEmitAt(s, catalog.PlayerStatePlaying, func() {
+		s.transition(catalog.PlayerStateEnded, EndReasonStreamlinkExit, "")
 	})
 	s.handleIPCMessage(ipcMessage{Event: "playback-restart"})
-	want := fmt.Sprint([]State{StatePlaying, StateEnded})
+	want := fmt.Sprint([]catalog.PlayerState{catalog.PlayerStatePlaying, catalog.PlayerStateEnded})
 	if got := r.got(); got != want {
 		t.Fatalf("states=%s want %s", got, want)
 	}
@@ -66,11 +68,11 @@ func TestEventsLeaveInStateOrderPlayingThenEnded(t *testing.T) {
 // The interval counter tick and the hold-end line race; the UI must not get
 // "interval" after the interval ended.
 func TestEventsLeaveInStateOrderBreakTickThenEnd(t *testing.T) {
-	s := &Session{cfg: sessionConfig{Generation: 3, Target: testTarget("x"), Emit: func(Event) {}}, state: StatePlaying}
+	s := &Session{cfg: sessionConfig{Generation: 3, Target: testTarget("x"), Emit: func(Event) {}}, state: catalog.PlayerStatePlaying}
 	s.startAdHold()
-	r := holdEmitAt(s, StateBreak, s.endAdHold)
+	r := holdEmitAt(s, catalog.PlayerStateBreak, s.endAdHold)
 	s.emitStatus()
-	want := fmt.Sprint([]State{StateBreak, StatePlaying})
+	want := fmt.Sprint([]catalog.PlayerState{catalog.PlayerStateBreak, catalog.PlayerStatePlaying})
 	if got := r.got(); got != want {
 		t.Fatalf("states=%s want %s", got, want)
 	}
@@ -78,7 +80,7 @@ func TestEventsLeaveInStateOrderBreakTickThenEnd(t *testing.T) {
 
 // feedLines runs lines through a playing Session and returns the states it
 // emitted and the notes it recorded.
-func feedLines(lines []string) (states []State, notes []string) {
+func feedLines(lines []string) (states []catalog.PlayerState, notes []string) {
 	s := &Session{
 		cfg: sessionConfig{
 			Generation: 1,
@@ -86,7 +88,7 @@ func feedLines(lines []string) (states []State, notes []string) {
 			Emit:       func(ev Event) { states = append(states, ev.State) },
 			Note:       func(n string) { notes = append(notes, n) },
 		},
-		state: StatePlaying,
+		state: catalog.PlayerStatePlaying,
 	}
 	for _, l := range lines {
 		s.handleLine(l)
@@ -103,7 +105,7 @@ func TestStreamlink8AdHoldLinesFromFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	states, notes := feedLines(strings.Split(strings.TrimSpace(string(raw)), "\n"))
-	if want := fmt.Sprint([]State{StateBreak, StatePlaying}); fmt.Sprint(states) != want {
+	if want := fmt.Sprint([]catalog.PlayerState{catalog.PlayerStateBreak, catalog.PlayerStatePlaying}); fmt.Sprint(states) != want {
 		t.Fatalf("states=%v want %s", states, want)
 	}
 	if len(notes) != 0 {
@@ -119,7 +121,7 @@ func TestUnknownHoldEndLineIsNotedAndEndsHold(t *testing.T) {
 		"[stream.hls][info] Filtering out segments and pausing stream output",
 		unknown,
 	})
-	if want := fmt.Sprint([]State{StateBreak, StatePlaying}); fmt.Sprint(states) != want {
+	if want := fmt.Sprint([]catalog.PlayerState{catalog.PlayerStateBreak, catalog.PlayerStatePlaying}); fmt.Sprint(states) != want {
 		t.Fatalf("states=%v want %s", states, want)
 	}
 	if len(notes) != 1 || !strings.Contains(notes[0], unknown) {

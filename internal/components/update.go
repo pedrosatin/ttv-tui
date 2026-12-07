@@ -297,7 +297,7 @@ func (d *Downloader) RecordUnrecognizedExit(ctx context.Context, version, channe
 // version to use instead. It returns ErrNotOnTrial for a version that is not on
 // trial and ErrNoPrevious when nothing else is installed; nothing changes then.
 // Callers decide what counts as a failure of the build itself (see
-// player.Failure.BlamesStreamlink and RecordUnrecognizedExit). The bad
+// catalog.PlayerFailure.BlamesStreamlink and RecordUnrecognizedExit). The bad
 // version's files go away on the next PruneStreamlink, once no process uses them.
 func (d *Downloader) MarkStreamlinkBad(ctx context.Context, version string) (Result, error) {
 	resolver := d.resolver()

@@ -197,7 +197,7 @@ func TestChatBridgeServesTheKickChat(t *testing.T) {
 			if ev.Generation != 2 || ev.Platform != platform.Kick {
 				t.Fatalf("event = %+v, want generation 2 from kick", ev)
 			}
-			connected = connected || ev.State == ui.ChatStateConnected
+			connected = connected || ev.State == catalog.ChatStateConnected
 			for _, msg := range ev.Messages {
 				if msg.Generation != 2 {
 					t.Fatalf("message generation = %d, want 2", msg.Generation)
@@ -213,7 +213,7 @@ func TestChatBridgeServesTheKickChat(t *testing.T) {
 	}
 
 	// Nothing can be sent: the request never reaches a connection.
-	upd := b.Send(ui.ChatSendRequest{Generation: 2, Channel: "gaules", Nonce: "n1", Body: "oi"})().(ui.ChatEventMsg)
+	upd := b.Send(catalog.ChatSendRequest{Generation: 2, Channel: "gaules", Nonce: "n1", Body: "oi"})().(ui.ChatEventMsg)
 	if len(upd.SendUpdates) != 1 || upd.SendUpdates[0].Status == catalog.ChatDeliverySending || upd.SendUpdates[0].Status == catalog.ChatDeliveryConfirmed {
 		t.Fatalf("Send on the Kick chat = %+v, want a refusal", upd.SendUpdates)
 	}
@@ -237,7 +237,7 @@ func TestChatBridgeCarriesTheKickErrorReason(t *testing.T) {
 		select {
 		case m := <-out:
 			ev := m.(ui.ChatEventMsg)
-			if ev.State != ui.ChatStateError {
+			if ev.State != catalog.ChatStateError {
 				continue
 			}
 			if ev.ErrReason != catalog.ChatErrorBlocked || ev.ErrText == "" || ev.AuthFailed {

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/pedrosatin/ttv-tui/internal/player"
 	"github.com/pedrosatin/ttv-tui/internal/ui"
 )
@@ -50,7 +52,7 @@ playing:
 	for {
 		select {
 		case ev := <-mgr.Events():
-			if ev.Generation == started.Generation && ev.State == player.StatePlaying {
+			if ev.Generation == started.Generation && ev.State == catalog.PlayerStatePlaying {
 				break playing
 			}
 		case <-timeout:
@@ -66,12 +68,12 @@ playing:
 	t.Cleanup(func() { _ = zombie.Wait() })
 	want := fmt.Sprintf("player: process group %d survived SIGKILL", pgid)
 	stopped := b.Stop()().(ui.PlayerStatusMsg)
-	if stopped.Generation != started.Generation || stopped.State != ui.PlayerStateError || stopped.LastLine != want {
+	if stopped.Generation != started.Generation || stopped.State != catalog.PlayerStateError || stopped.LastLine != want {
 		t.Errorf("Stop = %+v, want erro with %q in generation %d", stopped, want, started.Generation)
 	}
 	for _, login := range []string{"stuck", "other"} {
 		next := b.Start(login, 2)().(ui.PlayerStatusMsg)
-		if next.State != ui.PlayerStateError || next.LastLine != want {
+		if next.State != catalog.PlayerStateError || next.LastLine != want {
 			t.Errorf("Start(%q) = %+v, want erro with %q", login, next, want)
 		}
 	}
@@ -80,7 +82,7 @@ playing:
 	}
 	_ = zombie.Wait()
 	resumed := b.Start("other", 3)().(ui.PlayerStatusMsg)
-	if resumed.State != ui.PlayerStateStarting || spawns != 2 {
+	if resumed.State != catalog.PlayerStateStarting || spawns != 2 {
 		t.Errorf("Start after group reaped = %+v, spawns=%d", resumed, spawns)
 	}
 }

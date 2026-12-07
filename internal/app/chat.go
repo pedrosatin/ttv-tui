@@ -148,7 +148,7 @@ func (b *chatBridge) Join(ch catalog.Channel) tea.Cmd {
 			return ui.ChatEventMsg{
 				Platform: plat,
 				Channel:  name,
-				State:    ui.ChatStateError,
+				State:    catalog.ChatStateError,
 				ErrText:  "chat: no chat for platform " + plat,
 				FromJoin: true,
 			}
@@ -165,7 +165,7 @@ func (b *chatBridge) Join(ch catalog.Channel) tea.Cmd {
 			return ui.ChatEventMsg{
 				Platform:  l.platform,
 				Channel:   name,
-				State:     ui.ChatStateError,
+				State:     catalog.ChatStateError,
 				Anonymous: !l.chat.HasToken(),
 				ErrText:   err.Error(),
 				FromJoin:  true,
@@ -178,7 +178,7 @@ func (b *chatBridge) Join(ch catalog.Channel) tea.Cmd {
 			Generation: gen,
 			Platform:   l.platform,
 			Channel:    name,
-			State:      ui.ChatStateConnecting,
+			State:      catalog.ChatStateConnecting,
 			Anonymous:  !l.chat.HasToken(),
 			FromJoin:   true,
 		}
@@ -198,7 +198,7 @@ func (b *chatBridge) Reconnect() tea.Cmd {
 		b.mu.Unlock()
 		if l == nil {
 			return ui.ChatEventMsg{
-				State:    ui.ChatStateError,
+				State:    catalog.ChatStateError,
 				ErrText:  "chat: no active channel to reconnect",
 				FromJoin: true,
 			}
@@ -208,7 +208,7 @@ func (b *chatBridge) Reconnect() tea.Cmd {
 			return ui.ChatEventMsg{
 				Platform:  l.platform,
 				Channel:   name,
-				State:     ui.ChatStateError,
+				State:     catalog.ChatStateError,
 				Anonymous: !l.chat.HasToken(),
 				ErrText:   err.Error(),
 				FromJoin:  true,
@@ -221,7 +221,7 @@ func (b *chatBridge) Reconnect() tea.Cmd {
 			Generation: gen,
 			Platform:   l.platform,
 			Channel:    name,
-			State:      ui.ChatStateConnecting,
+			State:      catalog.ChatStateConnecting,
 			Anonymous:  !l.chat.HasToken(),
 			FromJoin:   true,
 		}
@@ -245,7 +245,7 @@ func (b *chatBridge) Stop() tea.Cmd {
 			gen = l.gen
 		}
 		b.mu.Unlock()
-		msg := ui.ChatEventMsg{Generation: gen, State: ui.ChatStateDisconnected}
+		msg := ui.ChatEventMsg{Generation: gen, State: catalog.ChatStateDisconnected}
 		if l != nil {
 			l.chat.Stop()
 			msg.Platform = l.platform
@@ -254,7 +254,7 @@ func (b *chatBridge) Stop() tea.Cmd {
 	}
 }
 
-func (b *chatBridge) Send(req ui.ChatSendRequest) tea.Cmd {
+func (b *chatBridge) Send(req catalog.ChatSendRequest) tea.Cmd {
 	return func() tea.Msg {
 		b.mu.Lock()
 		l, name := b.active, b.channel
@@ -266,7 +266,7 @@ func (b *chatBridge) Send(req ui.ChatSendRequest) tea.Cmd {
 
 		discard := func(reason catalog.ChatRejectReason) tea.Msg {
 			upd := catalog.ChatSendStatusUpdate{Generation: req.Generation, Channel: req.Channel, Nonce: req.Nonce, Body: req.Body, Status: catalog.ChatDeliveryDiscarded, Reason: reason}
-			msg := ui.ChatEventMsg{Generation: upd.Generation, Channel: upd.Channel, SendUpdates: []ui.ChatSendStatusUpdate{upd}}
+			msg := ui.ChatEventMsg{Generation: upd.Generation, Channel: upd.Channel, SendUpdates: []catalog.ChatSendStatusUpdate{upd}}
 			if l != nil {
 				msg.Platform, msg.Anonymous = l.platform, !l.chat.HasToken()
 			}
@@ -296,7 +296,7 @@ func (b *chatBridge) Send(req ui.ChatSendRequest) tea.Cmd {
 			Platform:    l.platform,
 			Channel:     upd.Channel,
 			Anonymous:   !l.chat.HasToken(),
-			SendUpdates: []ui.ChatSendStatusUpdate{upd},
+			SendUpdates: []catalog.ChatSendStatusUpdate{upd},
 		}
 	}
 }
@@ -325,14 +325,14 @@ func (b *chatBridge) translate(l *chatLane, ev catalog.ChatEvent) (ui.ChatEventM
 	msg := mapChatEvent(l.platform, ev)
 	msg.Generation = gen
 	if len(ev.Messages) > 0 {
-		msg.Messages = make([]ui.ChatMessage, len(ev.Messages))
+		msg.Messages = make([]catalog.ChatMessage, len(ev.Messages))
 		for i, m := range ev.Messages {
 			m.Generation = remap(m.Generation)
 			msg.Messages[i] = m
 		}
 	}
 	if len(ev.SendUpdates) > 0 {
-		msg.SendUpdates = make([]ui.ChatSendStatusUpdate, len(ev.SendUpdates))
+		msg.SendUpdates = make([]catalog.ChatSendStatusUpdate, len(ev.SendUpdates))
 		for i, u := range ev.SendUpdates {
 			u.Generation = remap(u.Generation)
 			msg.SendUpdates[i] = u
@@ -351,7 +351,7 @@ func mapChatEvent(plat string, ev catalog.ChatEvent) ui.ChatEventMsg {
 		Platform:    plat,
 		Channel:     ev.Channel,
 		ChannelName: ev.ChannelName,
-		State:       ui.ChatState(ev.State),
+		State:       ev.State,
 		Anonymous:   ev.Anonymous,
 		Messages:    ev.Messages,
 		SendUpdates: ev.SendUpdates,

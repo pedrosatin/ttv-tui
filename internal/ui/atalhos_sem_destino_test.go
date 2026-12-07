@@ -4,9 +4,10 @@ package ui
 // onde ir diz por quê e qual o próximo passo, em vez de parecer quebrado.
 
 import (
-	"github.com/pedrosatin/ttv-tui/internal/i18n"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/i18n"
 
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/platform"
@@ -180,7 +181,7 @@ func TestCenarioPComUmaPlataforma(t *testing.T) {
 func abreGaules(t *testing.T, m Model) Model {
 	t.Helper()
 	m = play(t, m, "ctrl+f gaules enter enter")
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = chatLines(t, m, [2]string{"Fulano", "salve, chat"})
 	if m.Focus() != FocusChat {
 		m = play(t, m, "tab")

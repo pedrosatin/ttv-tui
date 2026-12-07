@@ -116,6 +116,7 @@ func TestRecentesDaTelaInicial(t *testing.T) {
 				case ItemTypeMoreRecents:
 					moreRows++
 					hidden = it.Hidden
+				case ItemTypePinnedCategory, ItemTypeCategory, ItemTypeChannel, ItemTypeFavorite, ItemTypeExactChannel, ItemTypeFewerRecents, ItemTypeYouTubeOffer:
 				}
 			}
 			if shown != tc.wantShown || hidden != tc.wantHidden {

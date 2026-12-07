@@ -18,22 +18,22 @@ import (
 
 func TestYouTubeFailureMessagesPerClass(t *testing.T) {
 	cases := []struct {
-		failure PlayerFailure
+		failure catalog.PlayerFailure
 		line    string
 		key     string
 	}{
 		{
-			failure: PlayerFailureVOD,
+			failure: catalog.PlayerFailureVOD,
 			line:    "[plugins.youtube][error] This plugin does not support VOD content",
 			key:     "player.fail.vod",
 		},
 		{
-			failure: PlayerFailureBotCheck,
+			failure: catalog.PlayerFailureBotCheck,
 			line:    "ERROR: [youtube] abc123: Sign in to confirm you're not a bot. This helps protect our community.",
 			key:     "player.fail.bot_check",
 		},
 		{
-			failure: PlayerFailureLoginRequired,
+			failure: catalog.PlayerFailureLoginRequired,
 			line:    "[plugins.youtube][error] Could not get video info - LOGIN_REQUIRED: Sign in to confirm your age",
 			key:     "player.fail.login_required",
 		},
@@ -76,7 +76,7 @@ func TestYouTubeVODFailureMarksChannelOffline(t *testing.T) {
 	updated, cmd := m.Update(ChannelSelectedMsg{Channel: yt})
 	m = drainCmd(t, updated.(Model), cmd)
 
-	m = failWith(t, m, 1, PlayerFailureVOD, "[plugins.youtube][error] This plugin does not support VOD content")
+	m = failWith(t, m, 1, catalog.PlayerFailureVOD, "[plugins.youtube][error] This plugin does not support VOD content")
 	if got := m.Favorites()[0]; got.Availability != catalog.AvailabilityOffline || got.Viewers != nil {
 		t.Fatalf("favorite after VOD failure = %+v, want offline with nil viewers", got)
 	}
@@ -104,7 +104,7 @@ func TestYouTubeLoginRequiredDoesNotMarkChannelOffline(t *testing.T) {
 	updated, cmd := m.Update(ChannelSelectedMsg{Channel: yt})
 	m = drainCmd(t, updated.(Model), cmd)
 
-	m = failWith(t, m, 1, PlayerFailureLoginRequired, "[plugins.youtube][error] Could not get video info - LOGIN_REQUIRED: Sign in to confirm your age")
+	m = failWith(t, m, 1, catalog.PlayerFailureLoginRequired, "[plugins.youtube][error] Could not get video info - LOGIN_REQUIRED: Sign in to confirm your age")
 	if got := m.Favorites()[0]; got.Availability != catalog.AvailabilityLive {
 		t.Fatalf("favorite after login_required = %+v, want live preserved", got)
 	}
@@ -134,7 +134,7 @@ func TestYouTubeChatErrorReasons(t *testing.T) {
 				Generation: 1,
 				Platform:   platform.YouTube,
 				Channel:    "jfKfPfyJRdk",
-				State:      ChatStateError,
+				State:      catalog.ChatStateError,
 				ErrText:    "raw technical error",
 				ErrReason:  reason,
 			})
@@ -167,7 +167,7 @@ func TestYouTubeCaseSensitiveLabelsAndOffline(t *testing.T) {
 		Viewers:      catalog.IntPtr(900),
 	}
 
-	ps := playbackState{login: "youtube:AbCdEfGhIjK", state: PlayerStatePlaying}
+	ps := playbackState{login: "youtube:AbCdEfGhIjK", state: catalog.PlayerStatePlaying}
 	if !ps.isPlaying(upper) {
 		t.Fatal("expected upper YouTube video to match isPlaying")
 	}
@@ -459,8 +459,8 @@ func TestYouTubeChatNeutralizesBidiAndControlChars(t *testing.T) {
 		Generation: 1,
 		Platform:   platform.YouTube,
 		Channel:    "@LofiGirl",
-		State:      ChatStateConnected,
-		Messages: []ChatMessage{{
+		State:      catalog.ChatStateConnected,
+		Messages: []catalog.ChatMessage{{
 			Generation:  1,
 			Kind:        catalog.ChatMessageChat,
 			ReceivedAt:  time.Now(),
@@ -507,7 +507,7 @@ func TestYouTubeChatHeaderShowsChannelName(t *testing.T) {
 		Platform:    platform.YouTube,
 		Channel:     "jfKfPfyJRdk",
 		ChannelName: "Lofi Girl",
-		State:       ChatStateConnected,
+		State:       catalog.ChatStateConnected,
 	})
 	m = updated.(Model)
 	if got := m.chat.chatRoomLabel(); got != "Lofi Girl" {

@@ -1,10 +1,11 @@
 package ui
 
 import (
-	"github.com/pedrosatin/ttv-tui/internal/store"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/store"
 
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"

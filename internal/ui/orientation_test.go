@@ -3,10 +3,11 @@ package ui
 import (
 	"context"
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -283,7 +284,7 @@ func TestSeparateWindowNoticeOnlyOnFirstPlayback(t *testing.T) {
 			if m.PlayerWindowNotice() || strings.Contains(ansi.Strip(m.StatusBar()), notice) {
 				t.Fatal("notice must wait until the video actually plays")
 			}
-			m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+			m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 			bar := ansi.Strip(m.StatusBar())
 			if !m.PlayerWindowNotice() || !strings.Contains(bar, notice) {
 				t.Fatalf("first playback must show %q:\n%q", notice, bar)
@@ -292,7 +293,7 @@ func TestSeparateWindowNoticeOnlyOnFirstPlayback(t *testing.T) {
 				t.Fatalf("quit hint lost with the notice:\n%q", bar)
 			}
 			// A later status update (volume) keeps it; a key press dismisses it.
-			m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 90})
+			m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 90})
 			if !m.PlayerWindowNotice() {
 				t.Fatal("notice dropped by a status update")
 			}
@@ -308,7 +309,7 @@ func TestSeparateWindowNoticeOnlyOnFirstPlayback(t *testing.T) {
 			// Second channel in the same session: no notice.
 			m, cmd := pressKeyMsg(m, ChannelSelectedMsg{Channel: catalog.Channel{Login: "alanzoka", DisplayName: "alanzoka"}})
 			m = drainCmd(t, m, cmd)
-			m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 2, State: PlayerStatePlaying, Login: "alanzoka", Volume: 100})
+			m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 2, State: catalog.PlayerStatePlaying, Login: "alanzoka", Volume: 100})
 			if m.PlayerWindowNotice() || strings.Contains(ansi.Strip(m.StatusBar()), notice) {
 				t.Fatal("notice must appear only on the first playback of the session")
 			}
@@ -337,11 +338,11 @@ func TestStatusBarAt80KeepsMainActionAndQuit(t *testing.T) {
 		}, func(m Model) string { return fmt.Sprintf(m.t("player.playing"), "gaules") }},
 		{"break", func(m Model) Model {
 			m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyDown})
-			m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: PlayerStateBreak, Login: "gaules", Volume: 85, BreakElapsed: 145 * time.Second})
+			m, _ = pressKeyMsg(m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStateBreak, Login: "gaules", Volume: 85, BreakElapsed: 145 * time.Second})
 			return m
 		}, func(m Model) string { return fmt.Sprintf(m.t("player.break"), 145) }},
 		{"error", func(m Model) Model {
-			return failWith(t, m, 1, PlayerFailureNetwork, "error: Unable to open URL: https://gql.twitch.tv/gql (Connection refused)")
+			return failWith(t, m, 1, catalog.PlayerFailureNetwork, "error: Unable to open URL: https://gql.twitch.tv/gql (Connection refused)")
 		}, func(m Model) string { return m.t("player.fail.network") }},
 		{"filter-no-match", func(m Model) Model {
 			m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})

@@ -638,6 +638,7 @@ func (m Model) channelStatusTag(ch catalog.Channel, avail catalog.Availability) 
 		return styleOffline(m.t("channels.offline_tag"))
 	case catalog.AvailabilityUnknown:
 		return styleUnverified(m.t("channels.unverified_tag"))
+	case catalog.AvailabilityLive:
 	}
 	return ""
 }

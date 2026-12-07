@@ -2,9 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -31,7 +32,7 @@ func scrollFixture(t *testing.T, lang string, n int) Model {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      ChatStateConnected,
+		State:      catalog.ChatStateConnected,
 	})
 	m = updated.(Model)
 	updated, _ = m.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
@@ -87,7 +88,7 @@ func TestChatScroll_PendingNewNoticeAndEndResumes(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []ChatMessage{
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: chat.MessageChat, ID: "n1", User: "a", DisplayName: "A", Body: "nova 1"},
 			{Generation: 1, Kind: chat.MessageChat, ID: "n2", User: "b", DisplayName: "B", Body: "nova 2"},
 			{Generation: 1, Kind: chat.MessageChat, ID: "n3", User: "c", DisplayName: "C", Body: "nova 3"},
@@ -236,9 +237,9 @@ func TestChatScroll_InputPinnedAndBufferLimits(t *testing.T) {
 	// must not panic.
 	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'k'}})
 	m = updated.(Model)
-	batch := make([]ChatMessage, 0, chat.DefaultMaxLines+50)
+	batch := make([]catalog.ChatMessage, 0, chat.DefaultMaxLines+50)
 	for i := 0; i < chat.DefaultMaxLines+50; i++ {
-		batch = append(batch, ChatMessage{
+		batch = append(batch, catalog.ChatMessage{
 			Generation: 1, Kind: chat.MessageChat,
 			ID: fmt.Sprintf("flood-%d", i), User: "u", DisplayName: "U",
 			Body: fmt.Sprintf("flood %d", i),
@@ -288,7 +289,7 @@ func TestChatScroll_PTYCapture(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []ChatMessage{
+		Messages: []catalog.ChatMessage{
 			{Generation: 1, Kind: chat.MessageChat, ID: "x1", DisplayName: "X", Body: "arrived while paused"},
 			{Generation: 1, Kind: chat.MessageChat, ID: "x2", DisplayName: "Y", Body: "second arrival"},
 		},

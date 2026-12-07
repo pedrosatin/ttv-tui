@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 )
@@ -226,15 +228,15 @@ const (
 )
 
 // playerTone maps an active player state onto its status tone.
-func playerTone(state PlayerState) statusTone {
+func playerTone(state catalog.PlayerState) statusTone {
 	switch state {
-	case PlayerStateStarting:
+	case catalog.PlayerStateStarting:
 		return toneStarting
-	case PlayerStatePlaying:
+	case catalog.PlayerStatePlaying:
 		return tonePlaying
-	case PlayerStatePaused:
+	case catalog.PlayerStatePaused:
 		return tonePaused
-	case PlayerStateBreak:
+	case catalog.PlayerStateBreak:
 		return toneBreak
 	default:
 		return toneNeutral

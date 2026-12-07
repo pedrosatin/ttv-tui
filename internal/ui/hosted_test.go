@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -101,7 +103,7 @@ func TestHostedPanelGivesWayToTheFilterMenu(t *testing.T) {
 
 func TestHostedPanelGivesWayToTheQuickOpen(t *testing.T) {
 	m := hostedModel(t, 212, 49, true)
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.list.quickOpen.active = true
 	if got := m.hostedPanel(); got != (HostPanel{}) {
 		t.Fatalf("com o seletor rápido aberto e vídeo tocando: %+v", got)
@@ -140,7 +142,7 @@ func TestHostedSkipsWindowNotice(t *testing.T) {
 	if m.hostedIdleText() == "" {
 		t.Fatal("sem reprodução a coluna do vídeo precisa dizer o que fazer")
 	}
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	if m.hostedIdleText() != "" {
 		t.Fatal("tocando, a coluna do vídeo fica em branco para a janela desenhar")
 	}

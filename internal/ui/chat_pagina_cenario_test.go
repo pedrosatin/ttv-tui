@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // overlayPaginado abre gaules na janela com o chat sobreposto e o vídeo
@@ -13,8 +15,8 @@ func overlayPaginado(t *testing.T, width, height, n int) Model {
 	t.Helper()
 	m, _ := hostedScenarioClassic(t, width, height)
 	m = play(t, m, "ctrl+f gaules enter enter ctrl+o")
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
-	m = feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: ChatStateConnected})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: catalog.ChatStateConnected})
 	m = chegam(t, m, 0, n)
 	return play(t, m, "alt+down alt+down alt+down alt+down tab")
 }

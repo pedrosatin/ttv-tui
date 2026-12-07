@@ -1,9 +1,10 @@
 package ui
 
 import (
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
@@ -18,9 +19,9 @@ func TestStopDuringSwitchEndsStopped(t *testing.T) {
 		t.Fatalf("i18n.New: %v", err)
 	}
 	replies := map[string]PlayerStatusMsg{
-		"player still starting": {Generation: 1, State: PlayerStateStarting, Login: "gaules", Volume: 100, Selection: 1},
-		"start cancelled": {Generation: 1, State: PlayerStateError, Login: "gaules", LastLine: "player: stopped before attach",
-			Failure: PlayerFailureUnknown, Selection: 1},
+		"player still starting": {Generation: 1, State: catalog.PlayerStateStarting, Login: "gaules", Volume: 100, Selection: 1},
+		"start cancelled": {Generation: 1, State: catalog.PlayerStateError, Login: "gaules", LastLine: "player: stopped before attach",
+			Failure: catalog.PlayerFailureUnknown, Selection: 1},
 	}
 	for name, reply := range replies {
 		t.Run(name, func(t *testing.T) {
@@ -45,7 +46,7 @@ func TestStopDuringSwitchEndsStopped(t *testing.T) {
 				updated, cmd = m.Update(cmd())
 				m = updated.(Model)
 			}
-			if m.PlayerState() != PlayerStateEnded {
+			if m.PlayerState() != catalog.PlayerStateEnded {
 				t.Fatalf("PlayerState = %q after Ctrl+X during the switch, want encerrado", m.PlayerState())
 			}
 			if pb.stopped < 2 {

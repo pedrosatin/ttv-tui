@@ -2,10 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -26,11 +27,11 @@ func TestStatusBarKeepsLongChannelNameAt80And120(t *testing.T) {
 					m.catalog = cat
 					m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: width, Height: 24})
 					m.player.windowNotice = false
-					m.player.state = PlayerStateNone
+					m.player.state = catalog.PlayerStateNone
 					m.player.login = ""
 					m.list.selectedChannel = nil
 					m.chat.panel.channel = ch
-					m.chat.panel.state = ChatStateConnected
+					m.chat.panel.state = catalog.ChatStateConnected
 					m.layout.focus = FocusList
 
 					bar := ansi.Strip(m.StatusBar())
@@ -51,13 +52,13 @@ func TestStatusBarKeepsLongChannelNameAt80And120(t *testing.T) {
 					m.catalog = cat
 					m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: width, Height: 24})
 					m.player.windowNotice = false
-					m.player.state = PlayerStatePlaying
+					m.player.state = catalog.PlayerStatePlaying
 					m.player.login = ch
 					m.player.volume = 100
 					m.list.selectedChannel = &catalog.Channel{Login: ch, DisplayName: ch, Viewers: catalog.IntPtr(1234)}
 					m.list.selectedCategory = &catalog.Category{Name: "Counter-Strike", Viewers: catalog.IntPtr(250000)}
 					m.chat.panel.channel = ch
-					m.chat.panel.state = ChatStateConnected
+					m.chat.panel.state = catalog.ChatStateConnected
 					m.layout.focus = FocusList
 
 					v := m.View()
@@ -96,28 +97,28 @@ func TestStatusBarPlayerPhasesWithLongChatChannel(t *testing.T) {
 	phases := []phase{
 		{"starting", func(t *testing.T, m Model) Model {
 			m.player.windowNotice = false
-			m.player.state = PlayerStateStarting
+			m.player.state = catalog.PlayerStateStarting
 			m.player.login = ch
 			m.player.volume = 85
 			return m
 		}, func(m Model) string { return fmt.Sprintf(m.t("player.starting_channel"), ch) }},
 		{"playing", func(t *testing.T, m Model) Model {
 			m.player.windowNotice = false
-			m.player.state = PlayerStatePlaying
+			m.player.state = catalog.PlayerStatePlaying
 			m.player.login = ch
 			m.player.volume = 100
 			return m
 		}, func(m Model) string { return fmt.Sprintf(m.t("player.playing"), ch) }},
 		{"break", func(t *testing.T, m Model) Model {
 			m.player.windowNotice = false
-			m.player.state = PlayerStateBreak
+			m.player.state = catalog.PlayerStateBreak
 			m.player.login = ch
 			m.player.volume = 85
 			m.player.breakElapsed = 145 * time.Second
 			return m
 		}, func(m Model) string { return fmt.Sprintf(m.t("player.break"), 145) }},
 		{"error", func(t *testing.T, m Model) Model {
-			return failWith(t, m, 1, PlayerFailureNetwork, "error: Unable to open URL: https://gql.twitch.tv/gql (Connection refused)")
+			return failWith(t, m, 1, catalog.PlayerFailureNetwork, "error: Unable to open URL: https://gql.twitch.tv/gql (Connection refused)")
 		}, func(m Model) string { return m.t("player.fail.network") }},
 	}
 
@@ -128,7 +129,7 @@ func TestStatusBarPlayerPhasesWithLongChatChannel(t *testing.T) {
 				m.catalog = mustCatalog(t, lang)
 				m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 				m.chat.panel.channel = ch
-				m.chat.panel.state = ChatStateConnected
+				m.chat.panel.state = catalog.ChatStateConnected
 				m.list.selectedChannel = &catalog.Channel{Login: ch, DisplayName: ch, Viewers: catalog.IntPtr(1234)}
 				m.layout.focus = FocusChat
 				m = p.apply(t, m)
@@ -164,11 +165,11 @@ func TestStatusBarLongChannelPTYCapture80(t *testing.T) {
 			m.catalog = catPT
 			m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: 80, Height: 12})
 			m.player.windowNotice = false
-			m.player.state = PlayerStateNone
+			m.player.state = catalog.PlayerStateNone
 			m.player.login = ""
 			m.list.selectedChannel = nil
 			m.chat.panel.channel = ch
-			m.chat.panel.state = ChatStateConnected
+			m.chat.panel.state = catalog.ChatStateConnected
 			m.layout.focus = FocusList
 			printScreen(t, "Status com canal longo #"+ch+" em 80 colunas", m.View(), 80)
 

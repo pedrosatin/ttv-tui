@@ -2,9 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -32,11 +33,11 @@ func playingModel(t *testing.T, lang string, pb *fakePlayback) Model {
 func TestVolumeFromMPVWindowUpdatesStatusBar(t *testing.T) {
 	pb := &fakePlayback{}
 	m := playingModel(t, i18n.LangEN, pb)
-	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = updated.(Model)
 
 	for _, vol := range []int{95, 40, 0} {
-		updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: vol})
+		updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: vol})
 		m = updated.(Model)
 		if m.PlayerVolume() != vol {
 			t.Fatalf("PlayerVolume = %d, want %d", m.PlayerVolume(), vol)
@@ -56,7 +57,7 @@ func TestVolumeFromMPVWindowUpdatesStatusBar(t *testing.T) {
 // The bar is judged before the player answers: the fake always says 100.
 func TestReopeningAChannelKeepsTheVolumeOnTheBar(t *testing.T) {
 	m := playingModel(t, i18n.LangEN, &fakePlayback{})
-	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 40})
+	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 40})
 	m = updated.(Model)
 
 	updated, _ = m.Update(ChannelSelectedMsg{Channel: catalog.Channel{Login: "gaules"}})
@@ -76,12 +77,12 @@ func TestReopeningAChannelKeepsTheVolumeOnTheBar(t *testing.T) {
 // window notice cannot wait for one.
 func TestPauseFromMPVWindowDismissesWindowNotice(t *testing.T) {
 	m := playingModel(t, i18n.LangEN, &fakePlayback{})
-	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = updated.(Model)
 	if !m.PlayerWindowNotice() {
 		t.Fatal("first playing event must raise the window notice")
 	}
-	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePaused, Login: "gaules", Volume: 100})
+	updated, _ = m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePaused, Login: "gaules", Volume: 100})
 	m = updated.(Model)
 	if m.PlayerWindowNotice() {
 		t.Fatalf("notice still shown: %q", ansi.Strip(m.StatusBar()))
@@ -98,7 +99,7 @@ func TestInputConfWarningShownOncePerPlayback(t *testing.T) {
 	} {
 		t.Run(lang, func(t *testing.T) {
 			m := playingModel(t, lang, &fakePlayback{})
-			msg := PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100, InputConfFailed: true}
+			msg := PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100, InputConfFailed: true}
 			updated, _ := m.Update(msg)
 			m = updated.(Model)
 			if got := ansi.Strip(m.StatusBar()); !strings.Contains(got, want) {
@@ -126,7 +127,7 @@ func TestInputConfWarningShownOncePerPlayback(t *testing.T) {
 
 func TestNoWarningWhenInputConfWorked(t *testing.T) {
 	m := playingModel(t, i18n.LangEN, &fakePlayback{})
-	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	updated, _ := m.Update(PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = updated.(Model)
 	if m.StatusNotice() != "" {
 		t.Fatalf("StatusNotice = %q", m.StatusNotice())
@@ -140,7 +141,7 @@ func TestContainmentWarningShownOncePerPlayback(t *testing.T) {
 	} {
 		t.Run(lang, func(t *testing.T) {
 			m := playingModel(t, lang, &fakePlayback{})
-			msg := PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100, ContainmentDegraded: true}
+			msg := PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100, ContainmentDegraded: true}
 			updated, _ := m.Update(msg)
 			m = updated.(Model)
 			if got := ansi.Strip(m.StatusBar()); !strings.Contains(got, want) {

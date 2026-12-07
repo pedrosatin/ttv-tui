@@ -8,73 +8,9 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
-
-// Failure classifies why playback could not start or stopped with an error.
-// The UI turns each class into a localized message with the next step; the
-// original streamlink/mpv line stays in Event.LastLine as the technical detail.
-type Failure string
-
-const (
-	// FailureNone means no classified failure (normal states, or no evidence).
-	FailureNone Failure = ""
-	// FailureOffline: streamlink found no playable stream (channel offline or
-	// inexistent). Retrying right away is pointless; pick another channel.
-	FailureOffline Failure = "offline"
-	// FailureNetwork: connection refused, DNS, proxy, TLS or unreachable network.
-	FailureNetwork Failure = "network"
-	// FailureTimeout: a connection or read timed out, or mpv never opened its
-	// IPC socket within SocketWait.
-	FailureTimeout Failure = "timeout"
-	// FailureStreamlinkMissing: the streamlink executable is not installed.
-	FailureStreamlinkMissing Failure = "streamlink_missing"
-	// FailureMPVMissing: the mpv executable is not installed.
-	FailureMPVMissing Failure = "mpv_missing"
-	// FailureNoPlugin: streamlink has no plugin capable of handling the URL.
-	FailureNoPlugin Failure = "no_plugin"
-	// FailureBlocked: the site answered HTTP 403 to streamlink, as an anti-bot
-	// wall does. The connection worked; the request was refused.
-	FailureBlocked Failure = "blocked"
-	// FailureBrowserMissing: the site answered HTTP 403 and streamlink could
-	// not start the Chromium-based browser that solves the challenge: none was
-	// found, or the configured path is not an executable. The Kick plugin of
-	// streamlink 8.x does this when its API refuses the request.
-	FailureBrowserMissing Failure = "browser_missing"
-	// FailureVOD: streamlink refused an on-demand video that its plugin does
-	// not play (YouTube VOD: "This plugin does not support VOD content").
-	FailureVOD Failure = "vod"
-	// FailureBotCheck: the site presented a bot verification challenge
-	// (YouTube LOGIN_REQUIRED: "Sign in to confirm you're not a bot").
-	FailureBotCheck Failure = "bot_check"
-	// FailureLoginRequired: the stream requires a platform account sign-in
-	// (age-restricted, members-only, or private) rather than a bot check.
-	FailureLoginRequired Failure = "login_required"
-	// FailureStreamlinkBroken: this streamlink build failed on its own, not
-	// because of the channel or the network: a plugin or Python runtime error,
-	// or a binary that cannot run. It is the only class that immediately counts
-	// against a freshly updated managed streamlink (see BlamesStreamlink).
-	FailureStreamlinkBroken Failure = "streamlink_broken"
-	// FailureUnrecognizedExit: streamlink exited with an error status before
-	// any stream reached the player, and no output line explained it as the
-	// channel, the network, or a known build defect. A single occurrence may
-	// come from a pasted link's server; during a managed update trial the app
-	// only blames the build when this repeats on two different channels (see
-	// ADR 0014).
-	FailureUnrecognizedExit Failure = "unrecognized_exit"
-	// FailureUnknown: an error without a recognized cause.
-	FailureUnknown Failure = "unknown"
-)
-
-// BlamesStreamlink reports whether f is immediate evidence that the streamlink
-// build in use is broken. Offline channels, network and timeout failures, a URL
-// no plugin handles, a request the site refused, missing tools, unclassified
-// errors and an unrecognized non-zero exit say nothing conclusive about the
-// build on their own, so they never count here: an update must not be undone
-// because the channel is offline or the network is down. Unrecognized exits
-// are tracked separately during a trial (two distinct channels).
-func (f Failure) BlamesStreamlink() bool {
-	return f == FailureStreamlinkBroken
-}
 
 // MissingToolError reports a required executable that is not on PATH.
 type MissingToolError struct {
@@ -92,16 +28,16 @@ func (e *MissingToolError) Error() string {
 func (e *MissingToolError) Unwrap() error { return e.Err }
 
 // failureForTool maps an executable name to its missing-tool class.
-func failureForTool(tool string) Failure {
+func failureForTool(tool string) catalog.PlayerFailure {
 	base := filepath.Base(tool)
 	if i := strings.LastIndex(base, `\`); i >= 0 {
 		base = base[i+1:]
 	}
 	name := strings.TrimSuffix(strings.TrimSuffix(strings.ToLower(base), ".exe"), ".com")
 	if name == "mpv" {
-		return FailureMPVMissing
+		return catalog.PlayerFailureMPVMissing
 	}
-	return FailureStreamlinkMissing
+	return catalog.PlayerFailureStreamlinkMissing
 }
 
 // ExecError reports that the process of a session could not be started: the
@@ -119,9 +55,9 @@ func (e *ExecError) Unwrap() error { return e.Err }
 // O texto do erro não é classificado: um erro de validação repete a URL alvo,
 // que vem de terceiros (o nome do canal, o link colado). Só o tipo conta, e só
 // um executável que o sistema recusa como formato inválido culpa o streamlink.
-func FailureOf(err error) Failure {
+func FailureOf(err error) catalog.PlayerFailure {
 	if err == nil {
-		return FailureNone
+		return catalog.PlayerFailureNone
 	}
 	var missing *MissingToolError
 	if errors.As(err, &missing) {
@@ -133,9 +69,9 @@ func FailureOf(err error) Failure {
 	}
 	var startErr *ExecError
 	if errors.As(err, &startErr) && errors.Is(startErr.Err, syscall.ENOEXEC) {
-		return FailureStreamlinkBroken
+		return catalog.PlayerFailureStreamlinkBroken
 	}
-	return FailureUnknown
+	return catalog.PlayerFailureUnknown
 }
 
 // ClassifyLine maps one streamlink/mpv output line to a failure class, or
@@ -147,22 +83,22 @@ func FailureOf(err error) Failure {
 // plugin twitch for URL ...") não classificam: repetem a URL e o nome do canal,
 // texto de terceiros que pode conter "keyerror" ou "offline". Nomes de exceção
 // Python só contam no formato "<Nome>Error:" que o Python imprime.
-func ClassifyLine(line string) Failure {
+func ClassifyLine(line string) catalog.PlayerFailure {
 	return classifyLine(line, false)
 }
 
 // ClassifyTargetLine is ClassifyLine for a line of the session of t: the target
 // URL and the session identity become a marker before the line is classified.
-func ClassifyTargetLine(line string, t Target) Failure {
+func ClassifyTargetLine(line string, t Target) catalog.PlayerFailure {
 	return classifyLine(maskTarget(line, t), false)
 }
 
 // classifyLine is ClassifyLine; afterTraceback accepts a bare exception name
 // ("KeyError" with no message), which only means something as the last line of
 // a Python traceback.
-func classifyLine(line string, afterTraceback bool) Failure {
+func classifyLine(line string, afterTraceback bool) catalog.PlayerFailure {
 	if isQuietLogLine(line) {
-		return FailureNone
+		return catalog.PlayerFailureNone
 	}
 	l := strings.ToLower(line)
 	// A 404 or 403 on one segment or on one playlist reload happens during
@@ -172,17 +108,17 @@ func classifyLine(line string, afterTraceback bool) Failure {
 	perSegment := isPerSegmentLine(l)
 	switch {
 	case l == "":
-		return FailureNone
+		return catalog.PlayerFailureNone
 	case isBrowserMissingLine(line):
 		// First: the "Invalid web browser executable" line repeats the
 		// configured path, which may contain any of the phrases below.
-		return FailureBrowserMissing
+		return catalog.PlayerFailureBrowserMissing
 	case isYouTubeBotCheckLine(l):
-		return FailureBotCheck
+		return catalog.PlayerFailureBotCheck
 	case isYouTubeLoginRequiredLine(l):
-		return FailureLoginRequired
+		return catalog.PlayerFailureLoginRequired
 	case strings.Contains(l, "this plugin does not support vod content"):
-		return FailureVOD
+		return catalog.PlayerFailureVOD
 	case strings.Contains(l, "no playable streams found"),
 		strings.Contains(l, "this stream is offline"),
 		strings.Contains(l, "channel is offline"),
@@ -191,23 +127,23 @@ func classifyLine(line string, afterTraceback bool) Failure {
 		// channel the API still lists as live right after it ended, or a wrong
 		// name. The connection worked, so this is not a network error.
 		!perSegment && strings.Contains(l, "404 client error"):
-		return FailureOffline
+		return catalog.PlayerFailureOffline
 	case !perSegment && strings.Contains(l, "403 client error"):
 		// Before the network cases: streamlink reports it inside "Unable to open URL".
-		return FailureBlocked
+		return catalog.PlayerFailureBlocked
 	case strings.Contains(l, "failed to start player") && strings.Contains(l, "mpv"),
 		strings.Contains(l, "mpv: command not found"),
 		strings.Contains(l, "mpv: not found"):
-		return FailureMPVMissing
+		return catalog.PlayerFailureMPVMissing
 	case strings.Contains(l, "streamlink: command not found"),
 		strings.Contains(l, "streamlink: not found"):
-		return FailureStreamlinkMissing
+		return catalog.PlayerFailureStreamlinkMissing
 	case strings.Contains(l, "no plugin can handle url"):
-		return FailureNoPlugin
+		return catalog.PlayerFailureNoPlugin
 	case strings.Contains(l, "timed out"),
 		strings.Contains(l, "timeouterror"),
 		strings.Contains(l, "timeout"):
-		return FailureTimeout
+		return catalog.PlayerFailureTimeout
 	case strings.Contains(l, "unable to open url"),
 		strings.Contains(l, "connectionerror"),
 		strings.Contains(l, "connection refused"),
@@ -220,7 +156,7 @@ func classifyLine(line string, afterTraceback bool) Failure {
 		strings.Contains(l, "network is unreachable"),
 		strings.Contains(l, "proxyerror"),
 		strings.Contains(l, "sslerror"):
-		return FailureNetwork
+		return catalog.PlayerFailureNetwork
 	case strings.Contains(l, "plugin error"),
 		strings.Contains(l, "unable to validate"),
 		pythonException.MatchString(line),
@@ -230,9 +166,9 @@ func classifyLine(line string, afterTraceback bool) Failure {
 		strings.Contains(l, "exec format error"):
 		// Last on purpose: a plugin failure caused by the network or an
 		// offline channel is reported as such by the cases above.
-		return FailureStreamlinkBroken
+		return catalog.PlayerFailureStreamlinkBroken
 	default:
-		return FailureNone
+		return catalog.PlayerFailureNone
 	}
 }
 
@@ -392,9 +328,9 @@ func isPerSegmentLine(l string) bool {
 // isFatalLine reports lines after which streamlink cannot recover: playback
 // will not start, so the session ends right away instead of waiting for the
 // process or the IPC socket deadline.
-func isFatalLine(f Failure) bool {
+func isFatalLine(f catalog.PlayerFailure) bool {
 	switch f {
-	case FailureOffline, FailureMPVMissing, FailureStreamlinkMissing, FailureNoPlugin, FailureVOD, FailureBotCheck, FailureLoginRequired:
+	case catalog.PlayerFailureOffline, catalog.PlayerFailureMPVMissing, catalog.PlayerFailureStreamlinkMissing, catalog.PlayerFailureNoPlugin, catalog.PlayerFailureVOD, catalog.PlayerFailureBotCheck, catalog.PlayerFailureLoginRequired:
 		return true
 	default:
 		return false
@@ -404,12 +340,12 @@ func isFatalLine(f Failure) bool {
 // classifyTerminal picks the failure for an error transition: the line-based
 // class when one is recognized, otherwise fallback. A URL e a identidade de t
 // viram marcador antes, como em ClassifyTargetLine.
-func classifyTerminal(line string, t Target, fallback Failure) Failure {
-	if f := ClassifyTargetLine(line, t); f != FailureNone {
+func classifyTerminal(line string, t Target, fallback catalog.PlayerFailure) catalog.PlayerFailure {
+	if f := ClassifyTargetLine(line, t); f != catalog.PlayerFailureNone {
 		return f
 	}
-	if fallback != FailureNone {
+	if fallback != catalog.PlayerFailureNone {
 		return fallback
 	}
-	return FailureUnknown
+	return catalog.PlayerFailureUnknown
 }

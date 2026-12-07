@@ -190,7 +190,7 @@ func (m Model) enterCompose() (tea.Model, tea.Cmd) {
 
 func (p playbackState) controllable() bool {
 	switch p.state {
-	case PlayerStatePlaying, PlayerStatePaused, PlayerStateBreak, PlayerStateStarting:
+	case catalog.PlayerStatePlaying, catalog.PlayerStatePaused, catalog.PlayerStateBreak, catalog.PlayerStateStarting:
 		return true
 	default:
 		return false

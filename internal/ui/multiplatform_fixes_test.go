@@ -1,9 +1,10 @@
 package ui
 
 import (
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
@@ -29,7 +30,7 @@ func TestMultiplatformIdentity_IsPlayingAndOffline(t *testing.T) {
 
 	// 1. isPlaying check:
 	// When Twitch xqc is playing (login = "xqc"):
-	twitchPlaying := playbackState{login: "xqc", state: PlayerStatePlaying}
+	twitchPlaying := playbackState{login: "xqc", state: catalog.PlayerStatePlaying}
 	if !twitchPlaying.isPlaying(twitchXQC) {
 		t.Error("expected Twitch xqc to be playing when player login is xqc")
 	}
@@ -38,7 +39,7 @@ func TestMultiplatformIdentity_IsPlayingAndOffline(t *testing.T) {
 	}
 
 	// When Kick xqc is playing (login = "kick:xqc"):
-	kickPlaying := playbackState{login: "kick:xqc", state: PlayerStatePlaying}
+	kickPlaying := playbackState{login: "kick:xqc", state: catalog.PlayerStatePlaying}
 	if !kickPlaying.isPlaying(kickXQC) {
 		t.Error("expected Kick xqc to be playing when player login is kick:xqc")
 	}
@@ -104,7 +105,7 @@ func TestLateChatEventDoesNotOverwriteUnsupportedPanel(t *testing.T) {
 	// Start Twitch chat on gaules
 	m.startChatChannel(catalog.Channel{Login: "gaules"})
 	m.chat.panel.gen = 1
-	m.chat.panel.state = ChatStateConnected
+	m.chat.panel.state = catalog.ChatStateConnected
 
 	// Switch to Kick channel xqc (unsupported chat)
 	m.setChatUnsupported(catalog.Channel{Platform: platform.Kick, Login: "xqc"})
@@ -117,8 +118,8 @@ func TestLateChatEventDoesNotOverwriteUnsupportedPanel(t *testing.T) {
 	lateMsg := ChatEventMsg{
 		Generation: oldGen,
 		Channel:    "gaules",
-		State:      ChatStateConnected,
-		Messages: []ChatMessage{
+		State:      catalog.ChatStateConnected,
+		Messages: []catalog.ChatMessage{
 			{Body: "late twitch message from previous channel"},
 		},
 	}
@@ -221,7 +222,7 @@ func TestStatusBar_KickChannelDoesNotDuplicateName(t *testing.T) {
 		URL:         "https://kick.com/xqc",
 	}
 	m.list.selectedChannel = &ch
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.player.login = "kick:xqc"
 
 	summary := m.activeContextSummary()

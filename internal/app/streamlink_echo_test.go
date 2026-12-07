@@ -70,30 +70,30 @@ func TestTrialSurvivesChannelNameEcho(t *testing.T) {
 		name       string
 		script     string
 		ch         catalog.Channel
-		state      player.State
-		failure    player.Failure
+		state      catalog.PlayerState
+		failure    catalog.PlayerFailure
 		rolledBack bool
 	}{
 		{"twitch somechannel", streamlinkEchoOffline,
 			catalog.Channel{Platform: platform.Twitch, Login: "somechannel"},
-			player.StateError, player.FailureOffline, false},
+			catalog.PlayerStateError, catalog.PlayerFailureOffline, false},
 		{"twitch keyerror", streamlinkEchoOffline,
 			catalog.Channel{Platform: platform.Twitch, Login: "keyerror"},
-			player.StateError, player.FailureOffline, false},
+			catalog.PlayerStateError, catalog.PlayerFailureOffline, false},
 		{"twitch xtypeerrorx", streamlinkEchoOffline,
 			catalog.Channel{Platform: platform.Twitch, Login: "xtypeerrorx"},
-			player.StateError, player.FailureOffline, false},
+			catalog.PlayerStateError, catalog.PlayerFailureOffline, false},
 		// As linhas do catálogo e da busca da Kick trazem a URL kick.com/<slug>.
 		{"kick keyerror", streamlinkEchoOffline,
 			catalog.Channel{Platform: platform.Kick, Login: "keyerror", URL: kick.DefaultBaseURL + "/keyerror"},
-			player.StateError, player.FailureOffline, false},
+			catalog.PlayerStateError, catalog.PlayerFailureOffline, false},
 		{"twitch keyerror sai com 0", streamlinkEchoExit0,
 			catalog.Channel{Platform: platform.Twitch, Login: "keyerror"},
-			player.StateEnded, player.FailureNone, false},
+			catalog.PlayerStateEnded, catalog.PlayerFailureNone, false},
 		// Controle positivo: um traceback real ainda desfaz a atualização.
 		{"traceback real", streamlinkTraceback,
 			catalog.Channel{Platform: platform.Twitch, Login: "somechannel"},
-			player.StateError, player.FailureStreamlinkBroken, true},
+			catalog.PlayerStateError, catalog.PlayerFailureStreamlinkBroken, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -103,13 +103,13 @@ func TestTrialSurvivesChannelNameEcho(t *testing.T) {
 			go func() {
 				for ev := range b.mgr.Events() {
 					b.observePlayer(ev) // como forwardPlayerEvents
-					if ev.State == player.StateError || ev.State == player.StateEnded {
+					if ev.State == catalog.PlayerStateError || ev.State == catalog.PlayerStateEnded {
 						done <- ev
 						return
 					}
 				}
 			}()
-			if msg, ok := b.StartTarget(ui.PlayTarget{Channel: c.ch}, 1)().(ui.PlayerStatusMsg); !ok || msg.State != ui.PlayerStateStarting {
+			if msg, ok := b.StartTarget(ui.PlayTarget{Channel: c.ch}, 1)().(ui.PlayerStatusMsg); !ok || msg.State != catalog.PlayerStateStarting {
 				t.Fatalf("StartTarget = %+v, want starting", msg)
 			}
 			var ev player.Event
@@ -144,7 +144,7 @@ func TestUnrecognizedExitViaStartTarget(t *testing.T) {
 		go func() {
 			for ev := range b.mgr.Events() {
 				b.observePlayer(ev)
-				if ev.State == player.StateError || ev.State == player.StateEnded {
+				if ev.State == catalog.PlayerStateError || ev.State == catalog.PlayerStateEnded {
 					done <- ev
 					return
 				}
@@ -161,11 +161,11 @@ func TestUnrecognizedExitViaStartTarget(t *testing.T) {
 	}
 
 	paste := catalog.Channel{URL: "https://user:pass@www.twitch.tv/pastedlink?token=secret"}
-	if msg, ok := b.StartTarget(ui.PlayTarget{Channel: paste}, 1)().(ui.PlayerStatusMsg); !ok || msg.State != ui.PlayerStateStarting {
+	if msg, ok := b.StartTarget(ui.PlayTarget{Channel: paste}, 1)().(ui.PlayerStatusMsg); !ok || msg.State != catalog.PlayerStateStarting {
 		t.Fatalf("StartTarget paste = %+v, want starting", msg)
 	}
 	ev := waitTerminal(t)
-	if ev.State != player.StateError || ev.Failure != player.FailureUnrecognizedExit {
+	if ev.State != catalog.PlayerStateError || ev.Failure != catalog.PlayerFailureUnrecognizedExit {
 		t.Fatalf("paste state = %s failure = %q; want error/unrecognized_exit", ev.State, ev.Failure)
 	}
 	st := components.LoadUpdateState(dataDir)
@@ -188,11 +188,11 @@ func TestUnrecognizedExitViaStartTarget(t *testing.T) {
 
 	// Mesma identidade por login nu: não conta de novo.
 	same := catalog.Channel{Platform: platform.Twitch, Login: "pastedlink"}
-	if msg, ok := b.StartTarget(ui.PlayTarget{Channel: same}, 2)().(ui.PlayerStatusMsg); !ok || msg.State != ui.PlayerStateStarting {
+	if msg, ok := b.StartTarget(ui.PlayTarget{Channel: same}, 2)().(ui.PlayerStatusMsg); !ok || msg.State != catalog.PlayerStateStarting {
 		t.Fatalf("StartTarget same = %+v, want starting", msg)
 	}
 	ev = waitTerminal(t)
-	if ev.Failure != player.FailureUnrecognizedExit {
+	if ev.Failure != catalog.PlayerFailureUnrecognizedExit {
 		t.Fatalf("same failure = %q", ev.Failure)
 	}
 	st = components.LoadUpdateState(dataDir)
@@ -201,11 +201,11 @@ func TestUnrecognizedExitViaStartTarget(t *testing.T) {
 	}
 
 	other := catalog.Channel{Platform: platform.Twitch, Login: "otherchannel"}
-	if msg, ok := b.StartTarget(ui.PlayTarget{Channel: other}, 3)().(ui.PlayerStatusMsg); !ok || msg.State != ui.PlayerStateStarting {
+	if msg, ok := b.StartTarget(ui.PlayTarget{Channel: other}, 3)().(ui.PlayerStatusMsg); !ok || msg.State != catalog.PlayerStateStarting {
 		t.Fatalf("StartTarget other = %+v, want starting", msg)
 	}
 	ev = waitTerminal(t)
-	if ev.Failure != player.FailureUnrecognizedExit {
+	if ev.Failure != catalog.PlayerFailureUnrecognizedExit {
 		t.Fatalf("other failure = %q", ev.Failure)
 	}
 	assertTrial(t, b, dataDir, true)
@@ -224,10 +224,10 @@ func TestTrialSurvivesInvalidURLWithExceptionName(t *testing.T) {
 		t.Run(raw, func(t *testing.T) {
 			b, dataDir := trialBridgeWithStreamlink(t, streamlinkEchoOffline)
 			msg, ok := b.StartTarget(ui.PlayTarget{Channel: catalog.Channel{URL: raw}}, 1)().(ui.PlayerStatusMsg)
-			if !ok || msg.State != ui.PlayerStateError {
+			if !ok || msg.State != catalog.PlayerStateError {
 				t.Fatalf("StartTarget = %+v, want error", msg)
 			}
-			if msg.Failure == ui.PlayerFailure(player.FailureStreamlinkBroken) {
+			if msg.Failure == catalog.PlayerFailureStreamlinkBroken {
 				t.Fatalf("failure = %q for %q: a URL error blames the build", msg.Failure, msg.LastLine)
 			}
 			b.bg.Wait()

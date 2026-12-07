@@ -24,13 +24,13 @@ import (
 func TestMapPlayerEventCarriesWindowVolumeAndKeysWarning(t *testing.T) {
 	msg := mapPlayerEvent(player.Event{
 		Generation:          3,
-		State:               player.StatePlaying,
+		State:               catalog.PlayerStatePlaying,
 		Login:               "gaules",
 		Volume:              35,
 		InputConfFailed:     true,
 		ContainmentDegraded: true,
 	})
-	if msg.State != ui.PlayerStatePlaying || msg.Volume != 35 || msg.Generation != 3 {
+	if msg.State != catalog.PlayerStatePlaying || msg.Volume != 35 || msg.Generation != 3 {
 		t.Fatalf("msg = %+v", msg)
 	}
 	if !msg.ContainmentDegraded {
@@ -100,17 +100,17 @@ func TestLogPlayerNotes(t *testing.T) {
 func TestMapPlayerTerminalEvent(t *testing.T) {
 	for _, reason := range []player.EndReason{player.EndReasonStopped, player.EndReasonMPVDead, player.EndReasonSocketEOF, player.EndReasonStreamlinkExit, ""} {
 		for _, line := range []string{"", "streamlink: not found"} {
-			msg := mapPlayerEvent(player.Event{Generation: 7, State: player.StateEnded, Reason: reason, Login: "xaryu", LastLine: line})
+			msg := mapPlayerEvent(player.Event{Generation: 7, State: catalog.PlayerStateEnded, Reason: reason, Login: "xaryu", LastLine: line})
 			if reason == player.EndReasonStopped {
-				if msg.State != ui.PlayerStateEnded {
+				if msg.State != catalog.PlayerStateEnded {
 					t.Fatalf("stop became failure: %+v", msg)
 				}
 			} else {
-				want := ui.PlayerFailureUnknown
+				want := catalog.PlayerFailureUnknown
 				if line != "" {
-					want = ui.PlayerFailureStreamlinkMissing
+					want = catalog.PlayerFailureStreamlinkMissing
 				}
-				if msg.State != ui.PlayerStateError || msg.Failure != want || msg.LastLine != line || msg.Generation != 7 || msg.Login != "xaryu" {
+				if msg.State != catalog.PlayerStateError || msg.Failure != want || msg.LastLine != line || msg.Generation != 7 || msg.Login != "xaryu" {
 					t.Fatalf("%s: %+v", reason, msg)
 				}
 			}
@@ -297,7 +297,7 @@ func TestPlaybackBridgeStartTargetTable(t *testing.T) {
 			}
 
 			if tt.wantErr {
-				if msg.State != ui.PlayerStateError {
+				if msg.State != catalog.PlayerStateError {
 					t.Fatalf("msg.State = %v, want PlayerStateError", msg.State)
 				}
 				if msg.LastLine == "" {
@@ -306,7 +306,7 @@ func TestPlaybackBridgeStartTargetTable(t *testing.T) {
 				return
 			}
 
-			if msg.State == ui.PlayerStateError {
+			if msg.State == catalog.PlayerStateError {
 				t.Fatalf("unexpected error: %s", msg.LastLine)
 			}
 			if startedTarget.URL != tt.wantURL {
@@ -346,7 +346,7 @@ func TestPlaybackBridgeStartTargetQuality(t *testing.T) {
 			bridge := newPlaybackBridge(mgr)
 			bridge.setQuality(tc.configured)
 			target := ui.PlayTarget{Channel: catalog.Channel{Login: "gaules", Platform: platform.Twitch}, Quality: tc.asked}
-			if msg, ok := bridge.StartTarget(target, 1)().(ui.PlayerStatusMsg); !ok || msg.State == ui.PlayerStateError {
+			if msg, ok := bridge.StartTarget(target, 1)().(ui.PlayerStatusMsg); !ok || msg.State == catalog.PlayerStateError {
 				t.Fatalf("StartTarget = %+v", msg)
 			}
 			if started.Quality != tc.want {
@@ -359,7 +359,7 @@ func TestPlaybackBridgeStartTargetQuality(t *testing.T) {
 func TestMapPlayerEventCarriesStreams(t *testing.T) {
 	msg := mapPlayerEvent(player.Event{
 		Generation: 2,
-		State:      player.StatePlaying,
+		State:      catalog.PlayerStatePlaying,
 		Streams:    []string{"160p", "720p60", "1080p60"},
 		Stream:     "720p60",
 	})

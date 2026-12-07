@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestInputConfContentIsExact(t *testing.T) {
@@ -158,7 +160,7 @@ func TestSessionWritesInputConfBeforeCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	ev := waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	if ev.InputConfFailed {
 		t.Fatal("InputConfFailed set although the file was written")
 	}
@@ -198,7 +200,7 @@ func TestInputConfWriteFailureKeepsPlaying(t *testing.T) {
 	if !usedFallback.Load() {
 		t.Fatal("session did not use CommandNoInputConf")
 	}
-	for _, want := range []State{StateStarting, StatePlaying} {
+	for _, want := range []catalog.PlayerState{catalog.PlayerStateStarting, catalog.PlayerStatePlaying} {
 		if ev := waitForState(t, mgr.Events(), gen, want, 5*time.Second); !ev.InputConfFailed {
 			t.Fatalf("%s event has no InputConfFailed", want)
 		}
@@ -217,7 +219,7 @@ func TestInputConfWriteFailureWithCustomCommandKeepsCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	if ev := waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second); !ev.InputConfFailed {
+	if ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second); !ev.InputConfFailed {
 		t.Fatal("playing event has no InputConfFailed")
 	}
 }
@@ -234,7 +236,7 @@ func TestFallbackOutsideProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	ev := waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	ev := waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	mgr.mu.Lock()
 	dir := mgr.session.dir
 	mgr.mu.Unlock()

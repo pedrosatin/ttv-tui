@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
@@ -22,8 +24,8 @@ func overlayComChat(t *testing.T, width, height, n int, classic bool) Model {
 		m, _ = newScenario(t, width, height, WithVideoHost(&recordingHost{}))
 	}
 	m = play(t, m, "ctrl+f gaules enter enter ctrl+o")
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
-	m = feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: ChatStateConnected})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: catalog.ChatStateConnected})
 	m = chegam(t, m, 0, n)
 	if m.footerMode() != footOverlay {
 		t.Fatalf("rodapé no modo %d, quero o do chat sobreposto com foco na lista", m.footerMode())

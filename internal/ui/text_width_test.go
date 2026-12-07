@@ -2,10 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/chat"
@@ -53,7 +54,7 @@ func TestComposedEmojiChat(t *testing.T) {
 	for _, width := range []int{80, 120} {
 		m, _, _ := setupTwoPanelModel(t)
 		m = resize(m, width, 24)
-		m = withChatMessages(t, m, ChatMessage{Kind: chat.MessageChat, ID: "emoji", User: "user", DisplayName: "Camila👍🏽", Body: "oi 🫶🏻 👨‍👩‍👧‍👦 ❤️ café 漢字"})
+		m = withChatMessages(t, m, catalog.ChatMessage{Kind: chat.MessageChat, ID: "emoji", User: "user", DisplayName: "Camila👍🏽", Body: "oi 🫶🏻 👨‍👩‍👧‍👦 ❤️ café 漢字"})
 		view := ansi.Strip(m.View())
 		if strings.ContainsAny(view, "\u200d\ufe0f🏽🏻") {
 			t.Fatalf("composed emoji reached screen:\n%s", view)
@@ -136,7 +137,7 @@ func TestEmojiInListDoesNotTruncateChatURL(t *testing.T) {
 	}
 	// With chatW = 34, lead "  " (2 cells) and nick "u: " (3 cells), a 29-cell URL fills the chat column.
 	url := "https://example.com/123456789"
-	m = withChatMessages(t, m, ChatMessage{
+	m = withChatMessages(t, m, catalog.ChatMessage{
 		Kind:        chat.MessageChat,
 		ID:          "m1",
 		User:        "u",
@@ -170,7 +171,7 @@ func TestPanelSeparatorColumnAlignedWithWideRunesInList(t *testing.T) {
 				{ID: "3", Login: "streamer3", DisplayName: "streamer3", Viewers: catalog.IntPtr(5)},
 			}
 			url := "https://example.com/123456789"
-			m = withChatMessages(t, m, ChatMessage{
+			m = withChatMessages(t, m, catalog.ChatMessage{
 				Kind:        chat.MessageChat,
 				ID:          "m1",
 				User:        "u",

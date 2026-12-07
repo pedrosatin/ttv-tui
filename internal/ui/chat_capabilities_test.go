@@ -40,7 +40,7 @@ func TestChatReadOnlyPlatform_DisplaysMessagesAndDisablesInput(t *testing.T) {
 	updated, _ := m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "streamer",
-		State:      ChatStateConnected,
+		State:      catalog.ChatStateConnected,
 		Messages: []catalog.ChatMessage{
 			{
 				Generation:  1,
@@ -101,7 +101,7 @@ func TestChatCapabilities_SlowModeTagOmittedWhenUnsupported(t *testing.T) {
 	m := newClassicModel(catEN, WithChat(fc))
 	// Capabilities arrive with the Join of a channel.
 	m.startChatChannel(catalog.Channel{Login: "ch"})
-	m.chat.panel.roomState = ChatRoomState{Slow: 30}
+	m.chat.panel.roomState = catalog.ChatRoomState{Slow: 30}
 
 	summary := m.chatRoomModesSummary()
 	if strings.Contains(summary, "slow") || strings.Contains(summary, "30") {

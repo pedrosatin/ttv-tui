@@ -3,6 +3,8 @@ package player
 import (
 	"slices"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestParseAvailableStreams(t *testing.T) {
@@ -78,7 +80,7 @@ func TestSessionEventCarriesStreams(t *testing.T) {
 	if ev.Stream != "720p60" {
 		t.Fatalf("Stream = %q, want 720p60", ev.Stream)
 	}
-	if s.failClass != FailureNone {
+	if s.failClass != catalog.PlayerFailureNone {
 		t.Fatalf("info lines classified as %q", s.failClass)
 	}
 	// The event holds its own copy: the session's list never changes under it.

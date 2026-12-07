@@ -3,12 +3,13 @@ package app
 import (
 	"bufio"
 	"context"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"io"
 	"net"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"

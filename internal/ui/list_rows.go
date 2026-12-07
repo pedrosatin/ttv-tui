@@ -158,6 +158,7 @@ func listHasSections(items []ListItem, isSearch bool) bool {
 			if isSearch {
 				return true
 			}
+		case ItemTypeMoreRecents, ItemTypeFewerRecents:
 		}
 	}
 	return false
@@ -196,6 +197,7 @@ func (m Model) listItemCollisionLabel(it ListItem) (string, bool) {
 			return "", false
 		}
 		return label, true
+	case ItemTypeMoreRecents, ItemTypeFewerRecents, ItemTypeYouTubeOffer:
 	}
 	return "", false
 }
@@ -243,6 +245,7 @@ func (m Model) listItemNameBudget(it ListItem, maxWidth, listTagWidth int, isSea
 			}
 			// Sem marca nesta linha o desenho usa maxWidth inteiro.
 		}
+	case ItemTypeMoreRecents, ItemTypeFewerRecents, ItemTypeYouTubeOffer:
 	}
 	budget := listLabelBudget(bodyWidth, listRowPrefixCells, label)
 	if suffixCells > 0 && maxWidth > 0 {
@@ -327,6 +330,7 @@ func (m Model) listSectionTitle(itemType ListItemType, isSearch bool) (string, b
 			return fmt.Sprintf(m.t("channels.title_category"), m.categoryLabel(*m.list.selectedCategory)), true
 		}
 		return m.t("channels.title"), true
+	case ItemTypeMoreRecents, ItemTypeFewerRecents:
 	}
 	return "", false
 }
@@ -445,6 +449,7 @@ func (m Model) appendListLoadingMore(lines []string, maxWidth int) []string {
 		lines = append(lines, TruncateVisual(m.t("channels.loading_more"), maxWidth))
 	case ModeCategories:
 		lines = append(lines, TruncateVisual(m.t("categories.loading_more"), maxWidth))
+	case ModeSearch:
 	}
 	return lines
 }

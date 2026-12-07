@@ -85,6 +85,7 @@ func (it ListItem) ID() string {
 		return moreRecentsID
 	case ItemTypeFewerRecents:
 		return fewerRecentsID
+	case ItemTypePinnedCategory, ItemTypeCategory, ItemTypeChannel, ItemTypeFavorite, ItemTypeRecent, ItemTypeExactChannel, ItemTypeYouTubeOffer:
 	}
 	if it.Type == ItemTypeYouTubeOffer && it.Channel != nil {
 		return youtubeOfferIDPrefix + it.Channel.Login
@@ -505,7 +506,7 @@ func (p playbackState) isPlaying(ch catalog.Channel) bool {
 		return false
 	}
 	switch p.state {
-	case PlayerStatePlaying, PlayerStatePaused, PlayerStateBreak:
+	case catalog.PlayerStatePlaying, catalog.PlayerStatePaused, catalog.PlayerStateBreak:
 		if platform.IsNonTwitch(ch.Platform) {
 			return samePlayerLabel(ch.Platform, p.login, ch.PlayerLabel())
 		}

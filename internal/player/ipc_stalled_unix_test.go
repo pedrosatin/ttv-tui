@@ -14,6 +14,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // stalledIPC returns a session connected to a peer that never reads, with the
@@ -53,7 +55,7 @@ func stalledIPC(t *testing.T, writeWait time.Duration) (*Session, net.Conn) {
 			Emit:       func(Event) {},
 		},
 		cancel:   cancel,
-		state:    StatePlaying,
+		state:    catalog.PlayerStatePlaying,
 		volume:   50,
 		waitDone: waitDone,
 		ipcConn:  conn,
@@ -248,7 +250,7 @@ func TestPauseAfterExpiredWriteStillPauses(t *testing.T) {
 	s.mu.Lock()
 	paused, st := s.paused, s.state
 	s.mu.Unlock()
-	if !paused || st != StatePaused {
+	if !paused || st != catalog.PlayerStatePaused {
 		t.Fatalf("after the confirmed reply: paused = %v, state = %s, want paused", paused, st)
 	}
 }

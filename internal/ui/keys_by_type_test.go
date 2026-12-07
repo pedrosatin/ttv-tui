@@ -18,12 +18,12 @@ func TestAltSpaceTogglesTheChannelFilterItem(t *testing.T) {
 		t.Fatal("l must open the channel filter menu")
 	}
 	for i := 0; i < len(m.list.prefs.menuItems); i++ {
-		if item := m.list.prefs.menuItems[m.list.prefs.menuIndex]; item.Kind == filterMenuLang && item.Language == "pt" {
+		if item := m.list.prefs.menuItems[m.list.prefs.menuIndex]; item == (filterMenuLang{"pt"}) {
 			break
 		}
 		m, _ = pressKey(m, tea.KeyMsg{Type: tea.KeyDown})
 	}
-	if item := m.list.prefs.menuItems[m.list.prefs.menuIndex]; item.Kind != filterMenuLang || item.Language != "pt" {
+	if item := m.list.prefs.menuItems[m.list.prefs.menuIndex]; item != (filterMenuLang{"pt"}) {
 		t.Fatalf("failed to highlight the PT row: %+v", item)
 	}
 	before := m.View()

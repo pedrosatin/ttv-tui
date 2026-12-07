@@ -18,6 +18,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/pedrosatin/ttv-tui/internal/components"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 	"github.com/pedrosatin/ttv-tui/internal/player"
@@ -251,7 +253,7 @@ func TestRollbackUpdatesPreviewStreamlink(t *testing.T) {
 		t.Fatal("trial streamlink path empty")
 	}
 
-	b.observePlayer(player.Event{State: player.StateError, Failure: player.FailureStreamlinkBroken})
+	b.observePlayer(player.Event{State: catalog.PlayerStateError, Failure: catalog.PlayerFailureStreamlinkBroken})
 	b.bg.Wait()
 
 	if got := b.mgr.StreamlinkPath(); got == badPath {
@@ -266,19 +268,19 @@ func TestRollbackUpdatesPreviewStreamlink(t *testing.T) {
 }
 
 func TestObservePlayerRollsBackOnlyForStreamlinkFailure(t *testing.T) {
-	failures := []player.Failure{
-		player.FailureNone,
-		player.FailureOffline,
-		player.FailureNetwork,
-		player.FailureTimeout,
-		player.FailureStreamlinkMissing,
-		player.FailureMPVMissing,
-		player.FailureNoPlugin,
-		player.FailureBlocked,
-		player.FailureBrowserMissing,
-		player.FailureUnknown,
-		player.FailureUnrecognizedExit,
-		player.FailureStreamlinkBroken,
+	failures := []catalog.PlayerFailure{
+		catalog.PlayerFailureNone,
+		catalog.PlayerFailureOffline,
+		catalog.PlayerFailureNetwork,
+		catalog.PlayerFailureTimeout,
+		catalog.PlayerFailureStreamlinkMissing,
+		catalog.PlayerFailureMPVMissing,
+		catalog.PlayerFailureNoPlugin,
+		catalog.PlayerFailureBlocked,
+		catalog.PlayerFailureBrowserMissing,
+		catalog.PlayerFailureUnknown,
+		catalog.PlayerFailureUnrecognizedExit,
+		catalog.PlayerFailureStreamlinkBroken,
 	}
 	for _, f := range failures {
 		name := string(f)
@@ -289,11 +291,11 @@ func TestObservePlayerRollsBackOnlyForStreamlinkFailure(t *testing.T) {
 			b, dataDir := onTrialBridge(t)
 			newPath := b.mgr.StreamlinkPath()
 
-			b.observePlayer(player.Event{State: player.StateError, Failure: f})
+			b.observePlayer(player.Event{State: catalog.PlayerStateError, Failure: f})
 			b.bg.Wait()
 
 			st := components.LoadUpdateState(dataDir)
-			rolledBack := f == player.FailureStreamlinkBroken
+			rolledBack := f == catalog.PlayerFailureStreamlinkBroken
 			if got := st.IsBad("8.7.0"); got != rolledBack {
 				t.Fatalf("8.7.0 marked bad = %v, want %v (state %+v)", got, rolledBack, st)
 			}
@@ -326,8 +328,8 @@ func TestUnrecognizedExitNeedsTwoChannels(t *testing.T) {
 	b, dataDir := onTrialBridge(t)
 
 	paste := player.Event{
-		State:   player.StateError,
-		Failure: player.FailureUnrecognizedExit,
+		State:   catalog.PlayerStateError,
+		Failure: catalog.PlayerFailureUnrecognizedExit,
 		Login:   "https://www.twitch.tv/pastedlink",
 		Target:  player.Target{URL: "https://www.twitch.tv/pastedlink"},
 	}
@@ -357,8 +359,8 @@ func TestUnrecognizedExitNeedsTwoChannels(t *testing.T) {
 
 	// Equivalent identity (bare login) must not count as a second channel.
 	b.observePlayer(player.Event{
-		State:   player.StateError,
-		Failure: player.FailureUnrecognizedExit,
+		State:   catalog.PlayerStateError,
+		Failure: catalog.PlayerFailureUnrecognizedExit,
 		Login:   "pastedlink",
 		Target:  player.Target{Label: "pastedlink", URL: "https://www.twitch.tv/pastedlink"},
 	})
@@ -381,8 +383,8 @@ func TestUnrecognizedExitNeedsTwoChannels(t *testing.T) {
 	}
 
 	second := player.Event{
-		State:   player.StateError,
-		Failure: player.FailureUnrecognizedExit,
+		State:   catalog.PlayerStateError,
+		Failure: catalog.PlayerFailureUnrecognizedExit,
 		Login:   "otherchannel",
 		Target:  player.Target{Label: "otherchannel", URL: "https://www.twitch.tv/otherchannel"},
 	}
@@ -397,14 +399,14 @@ func TestUnrecognizedExitNeedsTwoChannels(t *testing.T) {
 func TestUnrecognizedExitCounterClearsWhenVersionPlays(t *testing.T) {
 	b, dataDir := onTrialBridge(t)
 	b.observePlayer(player.Event{
-		State: player.StateError, Failure: player.FailureUnrecognizedExit, Login: "chan-a",
+		State: catalog.PlayerStateError, Failure: catalog.PlayerFailureUnrecognizedExit, Login: "chan-a",
 	})
 	b.bg.Wait()
 	if got := components.LoadUpdateState(dataDir).TrialUnrecognizedChannels; len(got) != 1 {
 		t.Fatalf("counter = %v, want one channel", got)
 	}
 
-	b.observePlayer(player.Event{State: player.StatePlaying})
+	b.observePlayer(player.Event{State: catalog.PlayerStatePlaying})
 	b.bg.Wait()
 	st := components.LoadUpdateState(dataDir)
 	if st.Trial != "" || len(st.TrialUnrecognizedChannels) != 0 {
@@ -416,7 +418,7 @@ func TestRolledBackVersionIsNotDownloadedAgain(t *testing.T) {
 	b, dataDir := onTrialBridge(t)
 	api := newReleaseAPI(t, "8.7.0")
 	b.down = api.downloader(t, dataDir)
-	b.observePlayer(player.Event{State: player.StateError, Failure: player.FailureStreamlinkBroken})
+	b.observePlayer(player.Event{State: catalog.PlayerStateError, Failure: catalog.PlayerFailureStreamlinkBroken})
 	b.bg.Wait()
 
 	// The next day's check sees the same, bad, release and downloads nothing.
@@ -433,14 +435,14 @@ func TestRolledBackVersionIsNotDownloadedAgain(t *testing.T) {
 func TestObservePlayerFirstPlaybackEndsTrial(t *testing.T) {
 	b, dataDir := onTrialBridge(t)
 
-	b.observePlayer(player.Event{State: player.StatePlaying})
+	b.observePlayer(player.Event{State: catalog.PlayerStatePlaying})
 	b.bg.Wait()
 	if got := components.LoadUpdateState(dataDir).Trial; got != "" {
 		t.Fatalf("trial after a successful playback = %q, want none", got)
 	}
 
 	// A version that already played is not an update's fault any more.
-	b.observePlayer(player.Event{State: player.StateError, Failure: player.FailureStreamlinkBroken})
+	b.observePlayer(player.Event{State: catalog.PlayerStateError, Failure: catalog.PlayerFailureStreamlinkBroken})
 	b.bg.Wait()
 	if components.LoadUpdateState(dataDir).IsBad("8.7.0") || len(b.Rollbacks()) != 0 {
 		t.Fatal("a version that played was rolled back")
@@ -452,8 +454,8 @@ func TestObservePlayerErrorRightAfterFirstPlaybackKeepsTheVersion(t *testing.T) 
 
 	// No wait between the two events: the failure arrives while the
 	// confirmation of the first playback may still be on its way to disk.
-	b.observePlayer(player.Event{State: player.StatePlaying})
-	b.observePlayer(player.Event{State: player.StateError, Failure: player.FailureStreamlinkBroken})
+	b.observePlayer(player.Event{State: catalog.PlayerStatePlaying})
+	b.observePlayer(player.Event{State: catalog.PlayerStateError, Failure: catalog.PlayerFailureStreamlinkBroken})
 	b.bg.Wait()
 
 	if components.LoadUpdateState(dataDir).IsBad("8.7.0") || len(b.Rollbacks()) != 0 {
@@ -472,8 +474,8 @@ func TestObservePlayerIgnoresUnmanagedStreamlink(t *testing.T) {
 		t.Fatalf("ensureStreamlink: %v", err)
 	}
 
-	b.observePlayer(player.Event{State: player.StateError, Failure: player.FailureStreamlinkBroken})
-	b.observePlayer(player.Event{State: player.StatePlaying})
+	b.observePlayer(player.Event{State: catalog.PlayerStateError, Failure: catalog.PlayerFailureStreamlinkBroken})
+	b.observePlayer(player.Event{State: catalog.PlayerStatePlaying})
 	b.bg.Wait()
 	if _, err := os.Stat(filepath.Join(components.StreamlinkBaseDir(dataDir), "state.json")); !os.IsNotExist(err) {
 		t.Fatalf("a configured streamlink must leave no update bookkeeping (stat err = %v)", err)

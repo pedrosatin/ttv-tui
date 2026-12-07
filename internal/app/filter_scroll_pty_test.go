@@ -5,10 +5,11 @@ package app
 import (
 	"context"
 	"fmt"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // filterScrollSource feeds 30 stream languages for the filter menu and a search

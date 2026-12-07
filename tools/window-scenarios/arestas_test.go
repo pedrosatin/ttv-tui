@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/pedrosatin/ttv-tui/internal/fixture"
 	"github.com/pedrosatin/ttv-tui/internal/ui"
 )
@@ -67,7 +69,7 @@ func TestJanelaEmojiDoTituloTemFonte(t *testing.T) {
 	// Com os emojis na lista, o vídeo segue chegando.
 	w.press("Return")
 	w.waitState("o player tocando emojis", 15*time.Second, func(s ui.StateReport) bool {
-		return s.Player == string(ui.PlayerStatePlaying)
+		return s.Player == string(catalog.PlayerStatePlaying)
 	})
 	w.must("stats", "reset")
 	expect(t, func() error {
@@ -152,14 +154,14 @@ func TestJanelaCarregandoMostraOCanal(t *testing.T) {
 	}
 	w.phase("streamlink no gate", opened)
 	w.waitState("o player abrindo", 5*time.Second, func(s ui.StateReport) bool {
-		return s.Player == string(ui.PlayerStateStarting)
+		return s.Player == string(catalog.PlayerStateStarting)
 	})
 	expect(t, func() error {
 		st, err := w.state()
 		if err != nil {
 			return err
 		}
-		if st.TUI.Player != string(ui.PlayerStateStarting) {
+		if st.TUI.Player != string(catalog.PlayerStateStarting) {
 			return fmt.Errorf("o player saiu de starting (%s) com o streamlink parado no gate", st.TUI.Player)
 		}
 		if st.Window.HoleOn {
@@ -175,7 +177,7 @@ func TestJanelaCarregandoMostraOCanal(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.waitState("o player tocando", 15*time.Second, func(s ui.StateReport) bool {
-		return s.Player == string(ui.PlayerStatePlaying)
+		return s.Player == string(catalog.PlayerStatePlaying)
 	})
 	w.phase("abertura", opened)
 	expect(t, func() error {

@@ -46,11 +46,11 @@ func errorPlatform(err error, fallback string) string {
 // copied, auth) are left alone — they have their own lifetime.
 func (m *Model) clearStaleStatusErrors() {
 	m.list.err = nil
-	if m.player.state != PlayerStateError {
+	if m.player.state != catalog.PlayerStateError {
 		return
 	}
-	m.player.state = PlayerStateNone
-	m.player.failure = PlayerFailureNone
+	m.player.state = catalog.PlayerStateNone
+	m.player.failure = catalog.PlayerFailureNone
 }
 
 func (m Model) listErrorAction() string {
@@ -162,10 +162,10 @@ func (m Model) softStatusPrimary() bool {
 	if m.previewOpen() {
 		return false
 	}
-	if m.player.windowNoticeShown() || m.player.state == PlayerStateError || m.player.state == PlayerStateEnded {
+	if m.player.windowNoticeShown() || m.player.state == catalog.PlayerStateError || m.player.state == catalog.PlayerStateEnded {
 		return false
 	}
-	if m.player.state != PlayerStateNone && m.player.state != PlayerStateEnded {
+	if m.player.state != catalog.PlayerStateNone && m.player.state != catalog.PlayerStateEnded {
 		return false
 	}
 	return true
@@ -174,7 +174,7 @@ func (m Model) softStatusPrimary() bool {
 // statusHasChannel reports whether the chat summary includes a room name.
 func (c chatState) statusHasChannel() bool {
 	switch c.panel.state {
-	case ChatStateConnecting, ChatStateConnected, ChatStateReconnecting:
+	case catalog.ChatStateConnecting, catalog.ChatStateConnected, catalog.ChatStateReconnecting:
 		return c.panel.channel != ""
 	default:
 		return false
@@ -240,7 +240,7 @@ func (m Model) includeLayoutStatus() bool {
 	if m.list.hardErr() || m.menuOpen() || m.list.search.active || m.list.filtering || m.list.quickOpen.active || m.list.confirmClear {
 		return false
 	}
-	if m.player.state == PlayerStateError {
+	if m.player.state == catalog.PlayerStateError {
 		return false
 	}
 	if m.notices.ctrlC != "" || m.notices.auth != "" || m.notices.corrupt != "" || m.notices.startup != "" || m.chat.copyNotice != "" || m.notices.status != "" {

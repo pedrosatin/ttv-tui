@@ -3,6 +3,8 @@ package ui
 import (
 	"slices"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // playingWithQualities abre gaules e entrega o que o player informa quando o
@@ -11,7 +13,7 @@ func playingWithQualities(t *testing.T, m Model) Model {
 	t.Helper()
 	m = play(t, m, "enter enter")
 	return feed(t, m, PlayerStatusMsg{
-		Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 60,
+		Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 60,
 		Qualities: []string{"audio_only", "160p", "480p", "720p60", "1080p60"},
 		Quality:   "1080p60",
 	})
@@ -52,7 +54,7 @@ func TestCenarioQualidadeTrocaSoOVideo(t *testing.T) {
 		if !slices.Equal(w.chat.joined, []string{"gaules"}) {
 			t.Fatalf("chat entrou em %q, quer só uma vez em gaules", w.chat.joined)
 		}
-		if m.PlayerState() != PlayerStateStarting {
+		if m.PlayerState() != catalog.PlayerStateStarting {
 			t.Fatalf("estado %q, quer iniciando", m.PlayerState())
 		}
 		return m
@@ -78,7 +80,7 @@ func TestQualidadeSemTrocaNaoReinicia(t *testing.T) {
 func TestQualidadeValeSoParaALiveAtual(t *testing.T) {
 	m, w := newScenario(t, 120, 40)
 	m = play(t, playingWithQualities(t, m), "Q j enter")
-	m = feed(t, m, PlayerStatusMsg{Generation: 2, State: PlayerStateError, Login: "gaules", Failure: PlayerFailureNetwork})
+	m = feed(t, m, PlayerStatusMsg{Generation: 2, State: catalog.PlayerStateError, Login: "gaules", Failure: catalog.PlayerFailureNetwork})
 	m = play(t, m, "r")
 	if got := w.playback.targets[2].Quality; got != "720p60" {
 		t.Fatalf("r pediu %q, quer a qualidade escolhida 720p60", got)
@@ -110,7 +112,7 @@ func TestQualidadeSemVideoAvisa(t *testing.T) {
 
 	m, _ = newScenario(t, 120, 40)
 	m = play(t, m, "enter enter")
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m = play(t, m, "Q")
 	if m.QualityMenuOpen() || m.notices.status != m.t("quality.unknown") {
 		t.Fatalf("sem lista: menu %v, aviso %q", m.QualityMenuOpen(), m.notices.status)
@@ -133,10 +135,10 @@ func TestQualidadeDepoisDeParar(t *testing.T) {
 // O vídeo que falha ou termina com o menu aberto fecha o menu: não há mais o
 // que trocar.
 func TestQualidadeFechaQuandoOVideoAcaba(t *testing.T) {
-	for _, state := range []PlayerState{PlayerStateError, PlayerStateEnded} {
+	for _, state := range []catalog.PlayerState{catalog.PlayerStateError, catalog.PlayerStateEnded} {
 		m, _ := newScenario(t, 120, 40)
 		m = play(t, playingWithQualities(t, m), "Q")
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: state, Login: "gaules", Failure: PlayerFailureNetwork})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: state, Login: "gaules", Failure: catalog.PlayerFailureNetwork})
 		if m.QualityMenuOpen() {
 			t.Fatalf("%s: o menu ficou aberto", state)
 		}

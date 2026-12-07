@@ -193,10 +193,10 @@ func (b *playbackBridge) StartTarget(target ui.PlayTarget, selection uint64) tea
 		}
 		return func() tea.Msg {
 			return ui.PlayerStatusMsg{
-				State:    ui.PlayerStateError,
+				State:    catalog.PlayerStateError,
 				Login:    label,
 				LastLine: err.Error(),
-				Failure:  ui.PlayerFailureUnknown,
+				Failure:  catalog.PlayerFailureUnknown,
 			}
 		}
 	}
@@ -237,10 +237,10 @@ func (b *playbackBridge) StartTarget(target ui.PlayTarget, selection uint64) tea
 			}
 			return ui.PlayerStatusMsg{
 				Generation:     gen,
-				State:          ui.PlayerStateError,
+				State:          catalog.PlayerStateError,
 				Login:          identity,
 				LastLine:       lastLine,
-				Failure:        ui.PlayerFailureStreamlinkMissing,
+				Failure:        catalog.PlayerFailureStreamlinkMissing,
 				DownloadFailed: !isMissing,
 				Selection:      selection,
 			}
@@ -264,17 +264,17 @@ func (b *playbackBridge) StartTarget(target ui.PlayTarget, selection uint64) tea
 			}
 			return ui.PlayerStatusMsg{
 				Generation: gen,
-				State:      ui.PlayerStateError,
+				State:      catalog.PlayerStateError,
 				Login:      identity,
 				LastLine:   err.Error(),
-				Failure:    ui.PlayerFailure(player.FailureOf(err)),
+				Failure:    player.FailureOf(err),
 				Selection:  selection,
 			}
 		}
 		// Handshake for the UI; later states arrive via the Events→Send pump.
 		return ui.PlayerStatusMsg{
 			Generation: gen,
-			State:      ui.PlayerStateStarting,
+			State:      catalog.PlayerStateStarting,
 			Login:      identity,
 			Volume:     mgr.Volume(),
 			Muted:      mgr.Muted(),
@@ -297,16 +297,16 @@ func (b *playbackBridge) Stop() tea.Cmd {
 		if err := mgr.StopGeneration(gen); err != nil {
 			return ui.PlayerStatusMsg{
 				Generation: gen,
-				State:      ui.PlayerStateError,
+				State:      catalog.PlayerStateError,
 				LastLine:   err.Error(),
-				Failure:    ui.PlayerFailure(player.FailureOf(err)),
+				Failure:    player.FailureOf(err),
 				Volume:     vol,
 				Muted:      muted,
 			}
 		}
 		return ui.PlayerStatusMsg{
 			Generation: gen,
-			State:      ui.PlayerStateEnded,
+			State:      catalog.PlayerStateEnded,
 			Volume:     vol,
 			Muted:      muted,
 		}
@@ -344,7 +344,7 @@ func (b *playbackBridge) StartPreview(target ui.PlayTarget, selection uint64) te
 	b.mu.Unlock()
 	if mgr == nil {
 		return func() tea.Msg {
-			return ui.PreviewStatusMsg{State: ui.PreviewStateFailed, Failure: ui.PlayerFailureUnknown, LastLine: "preview manager missing", Selection: selection}
+			return ui.PreviewStatusMsg{State: ui.PreviewStateFailed, Failure: catalog.PlayerFailureUnknown, LastLine: "preview manager missing", Selection: selection}
 		}
 	}
 	if reg == nil {
@@ -363,7 +363,7 @@ func (b *playbackBridge) StartPreview(target ui.PlayTarget, selection uint64) te
 			mgr.AdvanceOrder(selection)
 			return ui.PreviewStatusMsg{
 				State: ui.PreviewStateFailed, Login: label, LastLine: err.Error(),
-				Failure: ui.PlayerFailureUnknown, Selection: selection,
+				Failure: catalog.PlayerFailureUnknown, Selection: selection,
 			}
 		}
 	}
@@ -389,14 +389,14 @@ func (b *playbackBridge) StartPreview(target ui.PlayTarget, selection uint64) te
 			}
 			return ui.PreviewStatusMsg{
 				Generation: gen, State: ui.PreviewStateFailed, Login: identity,
-				LastLine: lastLine, Failure: ui.PlayerFailureStreamlinkMissing, Selection: selection,
+				LastLine: lastLine, Failure: catalog.PlayerFailureStreamlinkMissing, Selection: selection,
 			}
 		}
 		gen, err := mgr.StartInOrder(playTarget, selection)
 		if err != nil {
-			failure := ui.PlayerFailure(player.FailureOf(err))
+			failure := player.FailureOf(err)
 			state := ui.PreviewStateFailed
-			if failure == ui.PlayerFailureOffline {
+			if failure == catalog.PlayerFailureOffline {
 				state = ui.PreviewStateOffline
 			}
 			return ui.PreviewStatusMsg{
@@ -481,62 +481,62 @@ func (b *playbackBridge) Listen() tea.Cmd {
 func mapPreviewEvent(ev player.Event) ui.PreviewStatusMsg {
 	var state ui.PreviewState
 	switch ev.State {
-	case player.StateStarting:
+	case catalog.PlayerStateStarting:
 		state = ui.PreviewStateStarting
-	case player.StatePlaying, player.StatePaused:
+	case catalog.PlayerStatePlaying, catalog.PlayerStatePaused:
 		// Preview has no pause UI; treat pause as playing.
 		state = ui.PreviewStatePlaying
-	case player.StateBreak:
+	case catalog.PlayerStateBreak:
 		state = ui.PreviewStateBreak
-	case player.StateError:
-		if ev.Failure == player.FailureOffline {
+	case catalog.PlayerStateError:
+		if ev.Failure == catalog.PlayerFailureOffline {
 			state = ui.PreviewStateOffline
 		} else {
 			state = ui.PreviewStateFailed
 		}
-	case player.StateEnded:
+	case catalog.PlayerStateEnded:
 		state = ui.PreviewStateEnded
 	default:
 		state = ui.PreviewStateFailed
 	}
-	if ev.State == player.StateEnded && ev.Reason != player.EndReasonStopped {
-		if ev.Failure == player.FailureOffline {
+	if ev.State == catalog.PlayerStateEnded && ev.Reason != player.EndReasonStopped {
+		if ev.Failure == catalog.PlayerFailureOffline {
 			state = ui.PreviewStateOffline
 		} else {
 			state = ui.PreviewStateFailed
-			if ev.Failure == player.FailureNone {
-				ev.Failure = player.FailureUnknown
+			if ev.Failure == catalog.PlayerFailureNone {
+				ev.Failure = catalog.PlayerFailureUnknown
 			}
 		}
 	}
 	return ui.PreviewStatusMsg{
 		Generation: ev.Generation, State: state, Login: ev.Login,
 		LastLine: ev.LastLine, BreakElapsed: ev.BreakElapsed,
-		Failure: ui.PlayerFailure(ev.Failure),
+		Failure: ev.Failure,
 	}
 }
 
 func mapPlayerEvent(ev player.Event) ui.PlayerStatusMsg {
 	// Only an explicit Stop is neutral. Process/IPC exits may arrive without
 	// a classified error, especially when mpv cannot open a video window.
-	if ev.State == player.StateEnded && ev.Reason != player.EndReasonStopped {
-		ev.State = player.StateError
-		if ev.Failure == player.FailureNone {
+	if ev.State == catalog.PlayerStateEnded && ev.Reason != player.EndReasonStopped {
+		ev.State = catalog.PlayerStateError
+		if ev.Failure == catalog.PlayerFailureNone {
 			ev.Failure = player.ClassifyTargetLine(ev.LastLine, ev.Target)
-			if ev.Failure == player.FailureNone {
-				ev.Failure = player.FailureUnknown
+			if ev.Failure == catalog.PlayerFailureNone {
+				ev.Failure = catalog.PlayerFailureUnknown
 			}
 		}
 	}
 	return ui.PlayerStatusMsg{
 		Generation:   ev.Generation,
-		State:        ui.PlayerState(ev.State),
+		State:        ev.State,
 		Login:        ev.Login,
 		LastLine:     ev.LastLine,
 		BreakElapsed: ev.BreakElapsed,
 		Volume:       ev.Volume,
 		Muted:        ev.Muted,
-		Failure:      ui.PlayerFailure(ev.Failure),
+		Failure:      ev.Failure,
 
 		InputConfFailed:     ev.InputConfFailed,
 		ContainmentDegraded: ev.ContainmentDegraded,

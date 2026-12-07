@@ -37,7 +37,7 @@ type PreviewStatusMsg struct {
 	Login        string
 	LastLine     string
 	BreakElapsed time.Duration
-	Failure      PlayerFailure
+	Failure      catalog.PlayerFailure
 	Selection    uint64
 }
 
@@ -50,7 +50,7 @@ type previewState struct {
 	login        string
 	target       PlayTarget
 	lastLine     string
-	failure      PlayerFailure
+	failure      catalog.PlayerFailure
 	breakElapsed time.Duration
 	// switchGen invalidates a pending debounce when the highlight moves again.
 	switchGen uint64
@@ -138,27 +138,27 @@ func (m Model) previewStatusText() string {
 
 func (m Model) previewFailureText() string {
 	switch m.preview.failure {
-	case PlayerFailureOffline:
+	case catalog.PlayerFailureOffline:
 		return m.t("preview.offline")
-	case PlayerFailureNetwork:
+	case catalog.PlayerFailureNetwork:
 		return m.t("preview.fail.network")
-	case PlayerFailureTimeout:
+	case catalog.PlayerFailureTimeout:
 		return m.t("preview.fail.timeout")
-	case PlayerFailureStreamlinkMissing:
+	case catalog.PlayerFailureStreamlinkMissing:
 		return m.t("preview.fail.streamlink_missing")
-	case PlayerFailureMPVMissing:
+	case catalog.PlayerFailureMPVMissing:
 		return m.t("preview.fail.mpv_missing")
-	case PlayerFailureNoPlugin:
+	case catalog.PlayerFailureNoPlugin:
 		return m.t("preview.fail.no_plugin")
-	case PlayerFailureBlocked:
+	case catalog.PlayerFailureBlocked:
 		return m.t("preview.fail.blocked")
-	case PlayerFailureBrowserMissing:
+	case catalog.PlayerFailureBrowserMissing:
 		return m.t("preview.fail.browser_missing")
-	case PlayerFailureVOD:
+	case catalog.PlayerFailureVOD:
 		return m.t("preview.fail.vod")
-	case PlayerFailureBotCheck:
+	case catalog.PlayerFailureBotCheck:
 		return m.t("preview.fail.bot_check")
-	case PlayerFailureLoginRequired:
+	case catalog.PlayerFailureLoginRequired:
 		return m.t("preview.fail.login_required")
 	default:
 		return m.t("preview.fail.unknown")
@@ -168,7 +168,7 @@ func (m Model) previewFailureText() string {
 // previewErrorDetail is the technical lastLine shown after an unknown preview
 // failure, or "" when there is none.
 func (m Model) previewErrorDetail() string {
-	if m.preview.failure != PlayerFailureNone && m.preview.failure != PlayerFailureUnknown {
+	if m.preview.failure != catalog.PlayerFailureNone && m.preview.failure != catalog.PlayerFailureUnknown {
 		return ""
 	}
 	line := strings.TrimSpace(sanitizeChatText(m.preview.lastLine))
@@ -242,7 +242,7 @@ func (m Model) startPreviewFor(target PlayTarget) (tea.Model, tea.Cmd) {
 	m.preview.target = target
 	m.preview.login = label
 	m.preview.state = PreviewStateStarting
-	m.preview.failure = PlayerFailureNone
+	m.preview.failure = catalog.PlayerFailureNone
 	m.preview.lastLine = ""
 	m.preview.breakElapsed = 0
 	m.preview.selection++
@@ -330,7 +330,7 @@ func (m Model) applyPreviewStatus(msg PreviewStatusMsg) (tea.Model, tea.Cmd) {
 		// Stop ran before StartInOrder; this Start reply may have attached
 		// after it. Stop again with the real generation.
 		m.preview.stopAfterStart = false
-		msg.State, msg.Failure, msg.LastLine = PreviewStateEnded, PlayerFailureNone, ""
+		msg.State, msg.Failure, msg.LastLine = PreviewStateEnded, catalog.PlayerFailureNone, ""
 		if m.playback != nil {
 			stop = m.playback.StopPreview()
 		}
@@ -377,7 +377,7 @@ func (m *Model) setPreviewState(msg PreviewStatusMsg) {
 		m.preview.failure = msg.Failure
 		m.preview.lastLine = msg.LastLine
 	} else {
-		m.preview.failure = PlayerFailureNone
+		m.preview.failure = catalog.PlayerFailureNone
 		m.preview.lastLine = ""
 	}
 	if state == PreviewStateClosed || state == PreviewStateEnded {

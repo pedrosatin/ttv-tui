@@ -388,12 +388,12 @@ type playbackState struct {
 	// the one whose reply the UI waits for during a switch, 0 when none.
 	selection    uint64
 	awaiting     uint64
-	state        PlayerState
+	state        catalog.PlayerState
 	login        string
 	target       PlayTarget
 	lastLine     string
 	infoLine     string
-	failure      PlayerFailure
+	failure      catalog.PlayerFailure
 	breakElapsed time.Duration
 	volume       int
 	muted        bool

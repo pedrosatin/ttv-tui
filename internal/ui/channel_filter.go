@@ -192,29 +192,30 @@ func (m Model) languagesInCurrentList() []langCount {
 	return out
 }
 
-type channelFilterMenuKind int
+// channelFilterMenuItem is one selectable row of the filter menu.
+//
+//sumtype:decl
+type channelFilterMenuItem interface{ isFilterMenuItem() }
 
-const (
-	filterMenuAllLangs channelFilterMenuKind = iota
-	filterMenuLang
-	filterMenuAudience
-)
+type filterMenuAllLangs struct{}
 
-type channelFilterMenuItem struct {
-	Kind     channelFilterMenuKind
-	Language string // normalized, for filterMenuLang
-	Audience int    // for filterMenuAudience
-}
+type filterMenuLang struct{ language string } // normalized
+
+type filterMenuAudience struct{ minViewers int }
+
+func (filterMenuAllLangs) isFilterMenuItem() {}
+func (filterMenuLang) isFilterMenuItem()     {}
+func (filterMenuAudience) isFilterMenuItem() {}
 
 func (m Model) buildChannelFilterMenuItems() []channelFilterMenuItem {
 	langs := m.languagesInCurrentList()
 	items := make([]channelFilterMenuItem, 0, 1+len(langs)+len(channelAudienceThresholds))
-	items = append(items, channelFilterMenuItem{Kind: filterMenuAllLangs})
+	items = append(items, filterMenuAllLangs{})
 	for _, lc := range langs {
-		items = append(items, channelFilterMenuItem{Kind: filterMenuLang, Language: lc.Code})
+		items = append(items, filterMenuLang{lc.Code})
 	}
 	for _, n := range channelAudienceThresholds {
-		items = append(items, channelFilterMenuItem{Kind: filterMenuAudience, Audience: n})
+		items = append(items, filterMenuAudience{n})
 	}
 	return items
 }
@@ -265,25 +266,18 @@ func (m Model) toggleChannelFilterMenuItem() (Model, tea.Cmd) {
 		idx = len(items) - 1
 	}
 	m.list.prefs.menuIndex = idx
-	item := items[idx]
 	oldLanguages := m.FilterLanguages()
-	switch item.Kind {
+	switch item := items[idx].(type) {
 	case filterMenuAllLangs:
 		m.list.prefs.languages = nil
 	case filterMenuLang:
-		if m.list.prefs.languageSelected(item.Language) {
-			next := make([]string, 0, len(m.list.prefs.languages))
-			for _, l := range m.list.prefs.languages {
-				if l != item.Language {
-					next = append(next, l)
-				}
-			}
-			m.list.prefs.languages = normalizeUIFilterLanguages(next)
-		} else {
-			m.list.prefs.languages = normalizeUIFilterLanguages(append(append([]string{}, m.list.prefs.languages...), item.Language))
+		next := slices.DeleteFunc(slices.Clone(m.list.prefs.languages), func(l string) bool { return l == item.language })
+		if !m.list.prefs.languageSelected(item.language) {
+			next = append(next, item.language)
 		}
+		m.list.prefs.languages = normalizeUIFilterLanguages(next)
 	case filterMenuAudience:
-		m.list.prefs.minViewers = item.Audience
+		m.list.prefs.minViewers = item.minViewers
 	}
 	m.reconcileHighlight()
 	persist := m.persistChannelFilters()
@@ -347,7 +341,7 @@ func (m Model) updateChannelFilterMenuKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		original := m.list.prefs.menuIndex
 		for i, item := range m.list.prefs.menuItems {
 			row := i
-			if item.Kind == filterMenuAudience {
+			if _, ok := item.(filterMenuAudience); ok {
 				row++
 			}
 			if direction > 0 && row <= target || direction < 0 && row >= target {
@@ -441,7 +435,7 @@ func (m Model) channelFilterMenuRows(maxWidth int) (head, rows []string, cursor 
 			marker = "▸ "
 		}
 		var line string
-		switch item.Kind {
+		switch item := item.(type) {
 		case filterMenuAllLangs:
 			box := unchecked
 			if len(m.list.prefs.languages) == 0 {
@@ -450,22 +444,22 @@ func (m Model) channelFilterMenuRows(maxWidth int) (head, rows []string, cursor 
 			line = marker + box + " " + m.t("channel_filter.all_languages")
 		case filterMenuLang:
 			box := unchecked
-			if m.list.prefs.languageSelected(item.Language) {
+			if m.list.prefs.languageSelected(item.language) {
 				box = checked
 			}
-			line = marker + box + " " + fmt.Sprintf(m.t("channel_filter.language_count"), strings.ToUpper(sanitizeScreenText(item.Language)), countBy[item.Language])
+			line = marker + box + " " + fmt.Sprintf(m.t("channel_filter.language_count"), strings.ToUpper(sanitizeScreenText(item.language)), countBy[item.language])
 		case filterMenuAudience:
 			if !audienceHeaderDone {
 				rows = append(rows, TruncateVisual("  "+m.t("channel_filter.audience_header"), maxWidth))
 				audienceHeaderDone = true
 			}
 			radio := radioOff
-			if m.list.prefs.minViewers == item.Audience {
+			if m.list.prefs.minViewers == item.minViewers {
 				radio = radioOn
 			}
 			label := m.t("channel_filter.audience_any")
-			if item.Audience > 0 {
-				label = fmt.Sprintf(m.t("channel_filter.audience_min"), item.Audience)
+			if item.minViewers > 0 {
+				label = fmt.Sprintf(m.t("channel_filter.audience_min"), item.minViewers)
 			}
 			line = marker + radio + " " + label
 		}

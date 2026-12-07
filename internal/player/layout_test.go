@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestDefaultSessionCommandTakesInputConfFromDirNotEndpoint(t *testing.T) {
@@ -168,7 +170,7 @@ func TestSessionKeepsDirAndEndpointSeparate(t *testing.T) {
 	}
 	t.Cleanup(s.Stop)
 
-	_ = waitForState(t, events, 1, StatePlaying, 5*time.Second)
+	_ = waitForState(t, events, 1, catalog.PlayerStatePlaying, 5*time.Second)
 
 	if s.dir == filepath.Dir(s.endpoint) {
 		t.Fatalf("test needs distinct roots, both are %q", s.dir)

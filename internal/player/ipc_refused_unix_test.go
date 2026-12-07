@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // bindOnly creates the socket file without listening, like mpv between bind and
@@ -134,8 +136,8 @@ func TestSessionFailsFastWhenSocketHasNoListener(t *testing.T) {
 	if !strings.Contains(ev.LastLine, "control channel") || strings.Contains(strings.ToLower(ev.LastLine), "socket") {
 		t.Fatalf("LastLine = %q, want a clear message about the control channel", ev.LastLine)
 	}
-	if ev.Failure != FailureUnknown {
-		t.Fatalf("Failure = %q, want %q", ev.Failure, FailureUnknown)
+	if ev.Failure != catalog.PlayerFailureUnknown {
+		t.Fatalf("Failure = %q, want %q", ev.Failure, catalog.PlayerFailureUnknown)
 	}
 	// The error event is emitted before the group is terminated; wait for it.
 	gone := time.Now().Add(3 * time.Second)

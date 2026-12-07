@@ -17,19 +17,19 @@ func TestQuickOpenOmitePrimitivasEAcoesSoDaJanela(t *testing.T) {
 	m, _ := newScenario(t, 80, 24)
 	m = play(t, m, "ctrl+k")
 	for _, it := range m.quickOpenItems() {
-		if it.Kind != quickAction {
+		if actionOf(it) == "" {
 			continue
 		}
-		switch it.Action {
+		switch actionOf(it) {
 		case actUp, actDown, actPageUp, actPageDown, actHome, actEnd, actSelect, actBack:
-			t.Fatalf("primitiva %s apareceu no terminal", it.Action)
+			t.Fatalf("primitiva %s apareceu no terminal", actionOf(it))
 		}
 		for _, a := range m.keys.actions {
-			if a.ID == it.Action && a.windowOnly() {
-				t.Fatalf("ação só da janela %s apareceu sem host", it.Action)
+			if a.ID == actionOf(it) && a.windowOnly() {
+				t.Fatalf("ação só da janela %s apareceu sem host", actionOf(it))
 			}
 		}
-		if it.Action == actSwitchPlatform {
+		if actionOf(it) == actSwitchPlatform {
 			t.Fatal("switch_platform com uma plataforma não deveria aparecer")
 		}
 	}
@@ -41,7 +41,7 @@ func TestQuickOpenIncluiAcoesDaJanelaComHost(t *testing.T) {
 	m = play(t, m, "ctrl+k")
 	found := false
 	for _, it := range m.quickOpenItems() {
-		if it.Kind == quickAction && it.Action == actChatOverlay {
+		if actionOf(it) == actChatOverlay {
 			found = true
 			break
 		}
@@ -50,10 +50,10 @@ func TestQuickOpenIncluiAcoesDaJanelaComHost(t *testing.T) {
 		t.Fatal("com host, chat overlay deveria aparecer no seletor")
 	}
 	for _, it := range m.quickOpenItems() {
-		if it.Kind == quickAction {
-			switch it.Action {
+		if actionOf(it) != "" {
+			switch actionOf(it) {
 			case actUp, actDown, actPageUp, actPageDown, actHome, actEnd, actSelect, actBack:
-				t.Fatalf("primitiva %s apareceu na janela", it.Action)
+				t.Fatalf("primitiva %s apareceu na janela", actionOf(it))
 			}
 		}
 	}
@@ -101,7 +101,7 @@ func TestQuickOpenRevelaListaAoBuscarEAoAbrirCategoria(t *testing.T) {
 	t.Run("busca do chat", func(t *testing.T) {
 		m, w := newScenario(t, 120, 40)
 		m = play(t, m, "enter enter")
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 		m = focusChat(t, m)
 		m.layout.showList = false
 		m.normalizeFocusAfterLayout()
@@ -142,7 +142,7 @@ func TestQuickOpenRevelaListaAoBuscarEAoAbrirCategoria(t *testing.T) {
 		}
 		idx := -1
 		for i, it := range m.quickOpenItems() {
-			if it.Kind == quickCategory && it.Category != nil && it.Category.ID == cat.ID {
+			if categoryOf(it) != nil && categoryOf(it).ID == cat.ID {
 				idx = i
 				break
 			}
@@ -255,7 +255,7 @@ func TestQuickOpenBuscaCategoriaFixadaPeloNomeSalvo(t *testing.T) {
 		m.list.quickOpen.input = query
 		var out []quickOpenItem
 		for _, it := range m.quickOpenItems() {
-			if it.Kind == quickCategory && it.Category != nil && it.Category.ID == "arena-id" {
+			if categoryOf(it) != nil && categoryOf(it).ID == "arena-id" {
 				out = append(out, it)
 			}
 		}
@@ -266,16 +266,16 @@ func TestQuickOpenBuscaCategoriaFixadaPeloNomeSalvo(t *testing.T) {
 	if len(antiga) != 1 {
 		t.Fatalf("busca antiga: %d entradas, want 1; items=%+v", len(antiga), antiga)
 	}
-	if antiga[0].Label != "Arena Nova" || antiga[0].Category.Name != "Arena Nova" {
-		t.Fatalf("rótulo/categoria = %q / %+v, want Arena Nova", antiga[0].Label, antiga[0].Category)
+	if antiga[0].Label != "Arena Nova" || categoryOf(antiga[0]).Name != "Arena Nova" {
+		t.Fatalf("rótulo/categoria = %q / %+v, want Arena Nova", antiga[0].Label, categoryOf(antiga[0]))
 	}
 
 	nova := findArena("nova")
 	if len(nova) != 1 {
 		t.Fatalf("busca nova: %d entradas, want 1; items=%+v", len(nova), nova)
 	}
-	if nova[0].Label != "Arena Nova" || nova[0].Category.Name != "Arena Nova" {
-		t.Fatalf("rótulo/categoria = %q / %+v, want Arena Nova", nova[0].Label, nova[0].Category)
+	if nova[0].Label != "Arena Nova" || categoryOf(nova[0]).Name != "Arena Nova" {
+		t.Fatalf("rótulo/categoria = %q / %+v, want Arena Nova", nova[0].Label, categoryOf(nova[0]))
 	}
 }
 
@@ -288,17 +288,17 @@ func TestQuickOpenOrdenaFavoritosComEspacosNasBordas(t *testing.T) {
 	m.list.quickOpen.input = "gaules"
 	var favs []quickOpenItem
 	for _, it := range m.quickOpenItems() {
-		if it.Kind == quickFavorite {
+		if t, ok := it.Target.(quickChannel); ok && t.favorite {
 			favs = append(favs, it)
 		}
 	}
 	if len(favs) < 2 {
 		t.Fatalf("favoritos = %+v", favs)
 	}
-	if favs[0].Channel == nil || strings.TrimSpace(favs[0].Channel.DisplayName) != "Gaules" {
+	if channelOf(favs[0]) == nil || strings.TrimSpace(channelOf(favs[0]).DisplayName) != "Gaules" {
 		t.Fatalf("primeiro = %+v, want Gaules com espaços nas bordas", favs[0])
 	}
-	if favs[1].Channel == nil || favs[1].Channel.DisplayName != "GaulesX" {
+	if channelOf(favs[1]) == nil || channelOf(favs[1]).DisplayName != "GaulesX" {
 		t.Fatalf("segundo = %+v, want GaulesX", favs[1])
 	}
 }
@@ -316,7 +316,7 @@ func TestQuickOpenCasaLoginEPendentes(t *testing.T) {
 	items := m.quickOpenItems()
 	found := false
 	for _, it := range items {
-		if it.Channel != nil && it.Channel.Login == "zelda_speed" {
+		if channelOf(it) != nil && channelOf(it).Login == "zelda_speed" {
 			found = true
 			break
 		}
@@ -330,17 +330,15 @@ func TestQuickOpenTruncaRotuloAntesDoSufixo(t *testing.T) {
 	m, _ := newScenario(t, 80, 24)
 	m = play(t, m, "ctrl+k")
 	it := quickOpenItem{
-		Kind:     quickAction,
-		Label:    strings.Repeat("ação bem longa para forçar o corte do rótulo ", 4),
-		KeyLabel: "Ctrl+X",
-		Action:   actStopVideo,
+		Label:  strings.Repeat("ação bem longa para forçar o corte do rótulo ", 4),
+		Target: quickAction{id: actStopVideo, keyLabel: "Ctrl+X"},
 	}
 	line := m.formatQuickOpenRow(it, "  ", 40)
 	if !strings.HasSuffix(strings.TrimRight(line, " "), "Ctrl+X") {
 		t.Fatalf("sufixo da tecla foi cortado: %q", line)
 	}
 	ch := quickOpenItem{
-		Kind:     quickFavorite,
+		Target:   quickChannel{favorite: true},
 		Label:    strings.Repeat("nome-muito-longo-", 6),
 		Platform: platform.Twitch,
 	}
@@ -388,7 +386,7 @@ func TestOverlaySobreOSeletorFicaNoFim(t *testing.T) {
 func TestQuickOpenAcaoDaListaOcultaRecusada(t *testing.T) {
 	m, _ := newScenario(t, 120, 40)
 	m = play(t, m, "enter enter")
-	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
+	m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
 	m.layout.showList, m.layout.showChat = false, false
 	m.normalizeFocusAfterLayout()
 	if m.listVisible() {
@@ -439,15 +437,15 @@ func TestQuickOpenNomeSalvoMelhoraAPosicaoDaCategoria(t *testing.T) {
 	m.list.quickOpen.input = "arena"
 	var cats []quickOpenItem
 	for _, it := range m.quickOpenItems() {
-		if it.Kind == quickCategory && it.Category != nil {
+		if categoryOf(it) != nil {
 			cats = append(cats, it)
 		}
 	}
 	if len(cats) != 2 {
 		t.Fatalf("categorias = %+v, want 2", cats)
 	}
-	if cats[0].Category.ID != "nova-id" || cats[0].Label != "Nova Arena" {
-		t.Fatalf("primeira = %q (%s), want Nova Arena pelo nome salvo Arena", cats[0].Label, cats[0].Category.ID)
+	if categoryOf(cats[0]).ID != "nova-id" || cats[0].Label != "Nova Arena" {
+		t.Fatalf("primeira = %q (%s), want Nova Arena pelo nome salvo Arena", cats[0].Label, categoryOf(cats[0]).ID)
 	}
 }
 
@@ -471,7 +469,7 @@ func TestQuickOpenSufixoDePlataformaSemControle(t *testing.T) {
 		m.list.quickOpen.input = "arena"
 		var cat *quickOpenItem
 		for _, it := range m.quickOpenItems() {
-			if it.Kind == quickCategory && it.Category != nil && it.Category.ID == "arena-id" {
+			if categoryOf(it) != nil && categoryOf(it).ID == "arena-id" {
 				cat = &it
 				break
 			}
@@ -498,10 +496,9 @@ func TestQuickOpenSufixoDePlataformaVazioDepoisDeLimpar(t *testing.T) {
 	m, _ := newScenario(t, 80, 24)
 	for _, plat := range []string{"\x1b[31m", "\x1b[31m \x1b[0m", "ㅤ", "\x1b]0;x\x07"} {
 		it := quickOpenItem{
-			Kind:     quickCategory,
 			Label:    "Arena",
 			Platform: plat,
-			Category: &catalog.Category{ID: "arena-id", Name: "Arena"},
+			Target:   quickCategory{catalog.Category{ID: "arena-id", Name: "Arena"}},
 		}
 		line := m.formatQuickOpenRow(it, "  ", 40)
 		if strings.Contains(line, "[") || strings.Contains(line, "\x1b") {

@@ -199,7 +199,7 @@ func TestCenarioNomeUsaLarguraDoPainel(t *testing.T) {
 		m, _ := newScenarioClassic(t, width, height, WithFavorites(favs))
 		// Desce além dos dois favoritos, abre Just Chatting e o primeiro canal.
 		m = play(t, m, "down down enter enter")
-		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 50})
+		m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 50})
 		m = chatLines(t, m, [2]string{"Fulano", "salve, chat"})
 		m = play(t, m, "tab ctrl+r")
 

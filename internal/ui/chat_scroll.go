@@ -3,6 +3,8 @@ package ui
 import (
 	"fmt"
 
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
+
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -25,17 +27,17 @@ import (
 // chat viewport: the newest message while following live, or the message under
 // the scroll highlight when history is paused. ok is false when the buffer is
 // empty.
-func (m Model) SelectedChatMessage() (ChatMessage, bool) {
+func (m Model) SelectedChatMessage() (catalog.ChatMessage, bool) {
 	if m.chat.panel.buf == nil {
-		return ChatMessage{}, false
+		return catalog.ChatMessage{}, false
 	}
 	msgs := m.ChatMessages()
 	if len(msgs) == 0 {
-		return ChatMessage{}, false
+		return catalog.ChatMessage{}, false
 	}
 	idx := m.chat.selectedIndex(len(msgs))
 	if idx < 0 || idx >= len(msgs) {
-		return ChatMessage{}, false
+		return catalog.ChatMessage{}, false
 	}
 	return msgs[idx], true
 }
@@ -158,7 +160,7 @@ func (m Model) chatPage() (budget, width int) {
 // chatFillDown returns the newest message index such that msgs[from..index]
 // fit together in budget rows, so a page ending there shows all of them whole.
 // It is at least from, even for a message taller than the page.
-func (m Model) chatFillDown(msgs []ChatMessage, from, budget, maxWidth int) int {
+func (m Model) chatFillDown(msgs []catalog.ChatMessage, from, budget, maxWidth int) int {
 	if from >= len(msgs) {
 		return len(msgs) - 1
 	}

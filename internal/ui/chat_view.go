@@ -22,7 +22,7 @@ const (
 )
 
 func (c chatState) hasPanel() bool {
-	return c.panel.channel != "" || c.panel.state != ChatStateNone || c.panel.unsupported || c.composing
+	return c.panel.channel != "" || c.panel.state != catalog.ChatStateNone || c.panel.unsupported || c.composing
 }
 
 // showsAnonymous reports whether the connected state says "anonymous". The
@@ -38,18 +38,18 @@ func (m Model) chatStatusSummary() string {
 	}
 	ch := m.chat.chatRoomLabel()
 	switch m.chat.panel.state {
-	case ChatStateConnecting:
+	case catalog.ChatStateConnecting:
 		return fmt.Sprintf(m.t("chat.connecting"), ch)
-	case ChatStateConnected:
+	case catalog.ChatStateConnected:
 		if m.chat.showsAnonymous() {
 			return fmt.Sprintf(m.t("chat.connected_anon"), ch)
 		}
 		return fmt.Sprintf(m.t("chat.connected"), ch)
-	case ChatStateReconnecting:
+	case catalog.ChatStateReconnecting:
 		return m.chat.connectionReason(fmt.Sprintf(m.t("chat.reconnecting"), ch))
-	case ChatStateDisconnected:
+	case catalog.ChatStateDisconnected:
 		return m.chat.connectionReason(m.t("chat.disconnected"))
-	case ChatStateError:
+	case catalog.ChatStateError:
 		errText := sanitizeScreenText(m.chat.panel.errText)
 		if errText == "" {
 			errText = m.t("player.error_unknown")
@@ -93,18 +93,18 @@ func (m Model) chatHeaderState() string {
 		return m.t("chat.state.unsupported")
 	}
 	switch m.chat.panel.state {
-	case ChatStateConnecting:
+	case catalog.ChatStateConnecting:
 		return m.t("chat.state.connecting")
-	case ChatStateConnected:
+	case catalog.ChatStateConnected:
 		if m.chat.showsAnonymous() {
 			return m.t("chat.state.connected_anon")
 		}
 		return m.t("chat.state.connected")
-	case ChatStateReconnecting:
+	case catalog.ChatStateReconnecting:
 		return m.chat.connectionReason(m.t("chat.state.reconnecting"))
-	case ChatStateDisconnected:
+	case catalog.ChatStateDisconnected:
 		return m.chat.connectionReason(m.t("chat.disconnected"))
-	case ChatStateError:
+	case catalog.ChatStateError:
 		errText := sanitizeScreenText(m.chat.panel.errText)
 		if errText == "" {
 			errText = m.t("player.error_unknown")
@@ -160,7 +160,7 @@ func (m Model) renderChatHeaderLines(maxWidth int) []string {
 				headerLines = []string{withoutModes}
 			} else {
 				line1 := TruncateVisual(head, maxWidth)
-				if m.chat.panel.state == ChatStateError {
+				if m.chat.panel.state == catalog.ChatStateError {
 					headerLines = append([]string{line1}, wrapChatRow("  ", state, maxWidth)...)
 				} else {
 					line2 := TruncateVisual("  "+state, maxWidth)
@@ -230,7 +230,7 @@ func (m Model) renderChatLines(maxLines int, maxWidth int) []string {
 
 	body := make([]string, 0, msgBudget)
 	if len(msgs) == 0 {
-		if msgBudget > 0 && m.chat.panel.state == ChatStateConnected {
+		if msgBudget > 0 && m.chat.panel.state == catalog.ChatStateConnected {
 			emptyLine := "  " + fmt.Sprintf(m.t("chat.empty"), m.chat.chatRoomLabel())
 			body = append(body, TruncateVisual(emptyLine, maxWidth))
 		}
@@ -308,7 +308,7 @@ func (m Model) chatLayout(maxLines, maxWidth int) chatPanelLayout {
 	if maxLines <= 0 {
 		maxLines = defaultChatPreviewLines
 	}
-	if pinned && maxWidth > 0 && (hasMsgs || m.chat.panel.state == ChatStateConnected) {
+	if pinned && maxWidth > 0 && (hasMsgs || m.chat.panel.state == catalog.ChatStateConnected) {
 		// A short panel (the overlay at its lowest) keeps room for the newest
 		// message: the warning folds into one row, then the header keeps only
 		// its first row, then the compose hint leaves. Below that (a panel of
@@ -490,7 +490,7 @@ const chatContinuationIndent = 4
 // order. When the newest messages fill the budget, older ones leave the screen;
 // the oldest visible message may show only its last rows. The buffer is not touched.
 // selectedIdx is the index within msgs of the scroll highlight (or -1).
-func (m Model) chatMessageRows(msgs []ChatMessage, budget, maxWidth, selectedIdx int) []string {
+func (m Model) chatMessageRows(msgs []catalog.ChatMessage, budget, maxWidth, selectedIdx int) []string {
 	if budget <= 0 {
 		return nil
 	}
@@ -514,7 +514,7 @@ func (m Model) chatMessageRows(msgs []ChatMessage, budget, maxWidth, selectedIdx
 
 // chatMessageWrapped is the rows one message takes in a column maxWidth cells
 // wide. selected draws the scroll highlight on it.
-func (m Model) chatMessageWrapped(msg ChatMessage, selected bool, maxWidth int) []string {
+func (m Model) chatMessageWrapped(msg catalog.ChatMessage, selected bool, maxWidth int) []string {
 	lead, content := m.formatChatMessageParts(msg, selected)
 	limit := maxWidth
 	if limit > 1 && hasWideRune(lead+content) && !exactCellWidths {
@@ -534,7 +534,7 @@ func (m Model) chatMessageWrapped(msg ChatMessage, selected bool, maxWidth int) 
 // With the host, a message cut at the top leaves the screen whole (see
 // trimToMessageStart), so the top is the message below it, unless it is the
 // only one on screen.
-func (m Model) chatViewportTop(msgs []ChatMessage, budget, maxWidth, selectedIdx int) (top int, cut bool) {
+func (m Model) chatViewportTop(msgs []catalog.ChatMessage, budget, maxWidth, selectedIdx int) (top int, cut bool) {
 	top = len(msgs)
 	rows := 0
 	for i := len(msgs) - 1; i >= 0 && rows < budget; i-- {
@@ -694,7 +694,7 @@ func isSGRReset(seq string) bool {
 // selected marks the scroll highlight (bottom-visible message) when the chat
 // panel holds focus; the lead becomes "▌ " so ticket 05 can point at a row.
 // The deleted tag exists only here, so copy and buffer accounting never see it.
-func (m Model) formatChatMessageParts(msg ChatMessage, selected bool) (string, string) {
+func (m Model) formatChatMessageParts(msg catalog.ChatMessage, selected bool) (string, string) {
 	lead, content := m.formatChatRow(msg, selected)
 	if msg.Deleted {
 		content = styleWarning(m.t("chat.deleted_tag")) + " " + content
@@ -702,7 +702,7 @@ func (m Model) formatChatMessageParts(msg ChatMessage, selected bool) (string, s
 	return lead, content
 }
 
-func (m Model) formatChatRow(msg ChatMessage, selected bool) (string, string) {
+func (m Model) formatChatRow(msg catalog.ChatMessage, selected bool) (string, string) {
 	selLead := "  "
 	if selected && m.Focus() == FocusChat {
 		selLead = "▌ "
@@ -807,14 +807,14 @@ const systemMsgIDModeration = "moderation"
 // systemMsgIDReconnect marks the line left in the history by a reconnect.
 const systemMsgIDReconnect = "reconnect_gap"
 
-func (m Model) systemLinePrefix(msg ChatMessage) string {
+func (m Model) systemLinePrefix(msg catalog.ChatMessage) string {
 	if msg.MsgID == systemMsgIDModeration {
 		return m.t("chat.mod_prefix")
 	}
 	return m.t("chat.system_prefix")
 }
 
-func (m Model) formatDeliveryBadge(msg ChatMessage) string {
+func (m Model) formatDeliveryBadge(msg catalog.ChatMessage) string {
 	switch msg.Delivery {
 	case catalog.ChatDeliverySending:
 		return m.t("chat.send.sending")

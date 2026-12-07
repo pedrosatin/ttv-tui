@@ -44,7 +44,7 @@ func TestPlaybackBridgeHandsKickPluginOnlyToKick(t *testing.T) {
 			bridge := newPlaybackBridge(mgr)
 			bridge.setRegistry(provider.NewRegistry(twitch.NewProvider(nil), kick.NewProvider(), provider.NewURLProvider()))
 			msg, ok := bridge.StartTarget(ui.PlayTarget{Channel: tt.ch}, 1)().(ui.PlayerStatusMsg)
-			if !ok || msg.State == ui.PlayerStateError {
+			if !ok || msg.State == catalog.PlayerStateError {
 				t.Fatalf("StartTarget = %+v", msg)
 			}
 			if !tt.wantPlugin {

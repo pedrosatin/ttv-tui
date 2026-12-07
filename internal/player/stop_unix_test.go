@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // A session that ended on its own keeps its pgid until the next channel switch
@@ -20,7 +22,7 @@ func TestStopOfEndedSessionSignalsNoGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StateEnded, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStateEnded, 5*time.Second)
 
 	mgr.mu.Lock()
 	sess := mgr.session
@@ -50,7 +52,7 @@ func TestGroupThatOutlivesSIGKILLIsAnError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	_ = waitForState(t, mgr.Events(), gen, StatePlaying, 5*time.Second)
+	_ = waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
 	mgr.mu.Lock()
 	pgid := mgr.session.Pid()
 	mgr.mu.Unlock()
@@ -74,8 +76,8 @@ func TestGroupThatOutlivesSIGKILLIsAnError(t *testing.T) {
 			drained = true
 		}
 	}
-	if last.State != StateError {
-		t.Fatalf("last event state=%s reason=%s, want %s", last.State, last.Reason, StateError)
+	if last.State != catalog.PlayerStateError {
+		t.Fatalf("last event state=%s reason=%s, want %s", last.State, last.Reason, catalog.PlayerStateError)
 	}
 	notes := mgr.Notes()
 	if len(notes) != 1 || !strings.Contains(notes[0], "SIGKILL") {

@@ -3,10 +3,11 @@ package twitch
 import (
 	"context"
 	"encoding/json"
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestNormalizeLanguage(t *testing.T) {
