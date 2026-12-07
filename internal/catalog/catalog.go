@@ -233,3 +233,12 @@ func IntPtr(v int) *int {
 func StringPtr(s string) *string {
 	return &s
 }
+
+// RoomName is the name a chat session shows for ch: the login, or the stable
+// identifier when the platform has none.
+func (c Channel) RoomName() string {
+	if c.Login != "" {
+		return c.Login
+	}
+	return c.StableID()
+}

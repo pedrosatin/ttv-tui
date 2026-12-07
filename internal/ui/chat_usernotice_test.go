@@ -5,18 +5,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/pedrosatin/ttv-tui/internal/chat"
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
-func userNotice(msgID, name, systemMsg, body string) catalog.ChatMessage {
-	return catalog.ChatMessage{
+func userNotice(msgID, name, systemMsg, body string) ChatMessage {
+	return ChatMessage{
 		Generation:  1,
-		Kind:        chat.MessageSystem,
+		Kind:        catalog.ChatMessageSystem,
 		UserNotice:  true,
 		ID:          "n-" + msgID,
 		User:        strings.ToLower(name),
@@ -27,7 +25,7 @@ func userNotice(msgID, name, systemMsg, body string) catalog.ChatMessage {
 	}
 }
 
-func deliver(t *testing.T, m Model, items ...catalog.ChatMessage) Model {
+func deliver(t *testing.T, m Model, items ...ChatMessage) Model {
 	t.Helper()
 	updated, _ := m.Update(ChatEventMsg{Generation: 1, Channel: "gaules", Messages: items})
 	return updated.(Model)
@@ -65,7 +63,7 @@ func TestUserNotice_KindsRenderAsSystemLines(t *testing.T) {
 					t.Fatalf("got %d messages: %+v", len(msgs), msgs)
 				}
 				// Twitch text is content: it stays verbatim in every UI language.
-				if msgs[0].Kind != chat.MessageSystem || msgs[0].Body != tc.wantBody {
+				if msgs[0].Kind != catalog.ChatMessageSystem || msgs[0].Body != tc.wantBody {
 					t.Fatalf("message = %+v, want system line %q", msgs[0], tc.wantBody)
 				}
 				view := strings.Join(strings.Fields(ansi.Strip(m.View())), " ")
@@ -219,20 +217,20 @@ func TestUserNotice_NormalMessageStaysChat(t *testing.T) {
 	m := joinChatFixture(t, i18n.LangEN)
 	cases := []struct {
 		name string
-		msg  catalog.ChatMessage
+		msg  ChatMessage
 		want string
 	}{
-		{"plain", catalog.ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", Body: "oi"}, "  Alice: oi"},
-		{"typed marker", catalog.ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", Body: "[raid] 1234 raiders"}, "  Alice: [raid] 1234 raiders"},
-		{"msg-id on PRIVMSG", catalog.ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", MsgID: "raid", Body: "oi"}, "  Alice: oi"},
-		{"badge survives", catalog.ChatMessage{Kind: chat.MessageChat, User: "alice", DisplayName: "Alice", Badges: []string{"moderator/1"}, Body: "oi"}, "  [MOD] Alice: oi"},
+		{"plain", ChatMessage{Kind: catalog.ChatMessageChat, User: "alice", DisplayName: "Alice", Body: "oi"}, "  Alice: oi"},
+		{"typed marker", ChatMessage{Kind: catalog.ChatMessageChat, User: "alice", DisplayName: "Alice", Body: "[raid] 1234 raiders"}, "  Alice: [raid] 1234 raiders"},
+		{"msg-id on PRIVMSG", ChatMessage{Kind: catalog.ChatMessageChat, User: "alice", DisplayName: "Alice", MsgID: "raid", Body: "oi"}, "  Alice: oi"},
+		{"badge survives", ChatMessage{Kind: catalog.ChatMessageChat, User: "alice", DisplayName: "Alice", Badges: []string{"moderator/1"}, Body: "oi"}, "  [MOD] Alice: oi"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.msg.Generation = 1
 			got := deliver(t, m, tc.msg)
 			msgs := got.ChatMessages()
-			if last := msgs[len(msgs)-1]; last.Kind != chat.MessageChat || last.Body != tc.msg.Body {
+			if last := msgs[len(msgs)-1]; last.Kind != catalog.ChatMessageChat || last.Body != tc.msg.Body {
 				t.Fatalf("message rewritten: %+v", last)
 			}
 			if row := renderedRow(got); row != tc.want {
@@ -245,7 +243,7 @@ func TestUserNotice_NormalMessageStaysChat(t *testing.T) {
 // A system line that did not come from USERNOTICE keeps its body: only marked
 // messages go through the renderer.
 func TestUserNotice_UnmarkedSystemLineIsNotRewritten(t *testing.T) {
-	m := deliver(t, joinChatFixture(t, i18n.LangEN), catalog.ChatMessage{Generation: 1, Kind: chat.MessageSystem, Body: "gaules timed out for 10s"})
+	m := deliver(t, joinChatFixture(t, i18n.LangEN), ChatMessage{Generation: 1, Kind: catalog.ChatMessageSystem, Body: "gaules timed out for 10s"})
 	if got := m.ChatMessages()[0].Body; got != "gaules timed out for 10s" {
 		t.Fatalf("Body = %q", got)
 	}

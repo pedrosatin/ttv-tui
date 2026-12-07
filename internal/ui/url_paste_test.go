@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
+	"github.com/pedrosatin/ttv-tui/internal/platform"
 	"github.com/pedrosatin/ttv-tui/internal/store"
 )
 
@@ -77,7 +78,7 @@ func TestPasteKickURLInSearchPlaysDirectlyWithoutChat(t *testing.T) {
 			if len(pb.started) != 1 || pb.started[0] != "kick:xqc" {
 				t.Fatalf("playback started = %v, want [kick:xqc]", pb.started)
 			}
-			if len(pb.targets) != 1 || pb.targets[0].Channel.URL != kickURL || pb.targets[0].Channel.Platform != store.PlatformKick {
+			if len(pb.targets) != 1 || pb.targets[0].Channel.URL != kickURL || pb.targets[0].Channel.Platform != platform.Kick {
 				t.Fatalf("playback target = %+v, want URL %q, platform kick", pb.targets, kickURL)
 			}
 
@@ -95,7 +96,7 @@ func TestPasteKickURLInSearchPlaysDirectlyWithoutChat(t *testing.T) {
 
 			// Recents contain the Kick channel with URL
 			recents := m.list.toStoreState().Recents
-			if len(recents) != 1 || recents[0].Platform != store.PlatformKick || recents[0].URL != kickURL {
+			if len(recents) != 1 || recents[0].Platform != platform.Kick || recents[0].URL != kickURL {
 				t.Fatalf("recents = %+v, want kick channel with URL", recents)
 			}
 		})
@@ -117,7 +118,7 @@ func TestPasteYouTubeURLInSearchPlaysDirectly(t *testing.T) {
 	if len(pb.started) != 1 || pb.started[0] != "youtube:5qap5aO4i9A" {
 		t.Fatalf("playback started = %v, want [youtube:5qap5aO4i9A]", pb.started)
 	}
-	if len(pb.targets) != 1 || pb.targets[0].Channel.URL != ytURL || pb.targets[0].Channel.Platform != store.PlatformYouTube {
+	if len(pb.targets) != 1 || pb.targets[0].Channel.URL != ytURL || pb.targets[0].Channel.Platform != platform.YouTube {
 		t.Fatalf("playback target = %+v, want YouTube target", pb.targets)
 	}
 }
@@ -143,14 +144,14 @@ func TestReopeningNonTwitchChannelFromRecentsPlaysURL(t *testing.T) {
 	fs := &fakeStore{}
 	initialRecents := []store.Channel{
 		{
-			Platform:    store.PlatformKick,
+			Platform:    platform.Kick,
 			ID:          "kick:xqc",
 			Login:       "xqc",
 			DisplayName: "xqc",
 			URL:         "https://kick.com/xqc",
 		},
 	}
-	m := newClassicModel(mustCatalog(t, i18n.LangEN), WithPlayback(pb), WithStore(fs), WithRecents(store.ToChannels(initialRecents)), WithPlatformCatalog(store.PlatformKick, kickCatalog(), nil))
+	m := newClassicModel(mustCatalog(t, i18n.LangEN), WithPlayback(pb), WithStore(fs), WithRecents(store.ToChannels(initialRecents)), WithPlatformCatalog(platform.Kick, kickCatalog(), nil))
 
 	// Highlight the recent item and press Enter
 	items := m.VisibleItems()
@@ -188,14 +189,14 @@ func TestFavoritingNonTwitchChannelWorks(t *testing.T) {
 	fs := &fakeStore{}
 	initialRecents := []store.Channel{
 		{
-			Platform:    store.PlatformKick,
+			Platform:    platform.Kick,
 			ID:          "kick:xqc",
 			Login:       "xqc",
 			DisplayName: "xqc",
 			URL:         "https://kick.com/xqc",
 		},
 	}
-	m := newClassicModel(mustCatalog(t, i18n.LangEN), WithPlayback(pb), WithStore(fs), WithRecents(store.ToChannels(initialRecents)), WithPlatformCatalog(store.PlatformKick, kickCatalog(), nil))
+	m := newClassicModel(mustCatalog(t, i18n.LangEN), WithPlayback(pb), WithStore(fs), WithRecents(store.ToChannels(initialRecents)), WithPlatformCatalog(platform.Kick, kickCatalog(), nil))
 
 	// Highlight the recent item and press 'f' to favorite
 	items := m.VisibleItems()
@@ -217,7 +218,7 @@ func TestFavoritingNonTwitchChannelWorks(t *testing.T) {
 	favs := m.Favorites()
 	found := false
 	for _, f := range favs {
-		if f.Login == "xqc" && f.Platform == store.PlatformKick {
+		if f.Login == "xqc" && f.Platform == platform.Kick {
 			found = true
 			break
 		}
@@ -228,7 +229,7 @@ func TestFavoritingNonTwitchChannelWorks(t *testing.T) {
 
 	// Verify state saved to store contains the platform and URL in favorites
 	st := m.list.toStoreState()
-	if len(st.Favorites) != 1 || st.Favorites[0].Platform != store.PlatformKick || st.Favorites[0].URL != "https://kick.com/xqc" {
+	if len(st.Favorites) != 1 || st.Favorites[0].Platform != platform.Kick || st.Favorites[0].URL != "https://kick.com/xqc" {
 		t.Fatalf("store state favorites = %+v, want platform kick and URL preserved", st.Favorites)
 	}
 }
@@ -238,7 +239,7 @@ func TestReopeningYouTubeWithoutCatalogFromRecentsPlaysURL(t *testing.T) {
 	fs := &fakeStore{}
 	initialRecents := []store.Channel{
 		{
-			Platform:    store.PlatformYouTube,
+			Platform:    platform.YouTube,
 			ID:          "youtube:video",
 			Login:       "video",
 			DisplayName: "video",
@@ -282,7 +283,7 @@ func TestFavoritingYouTubeWithoutCatalogWorks(t *testing.T) {
 	fs := &fakeStore{}
 	initialRecents := []store.Channel{
 		{
-			Platform:    store.PlatformYouTube,
+			Platform:    platform.YouTube,
 			ID:          "youtube:video",
 			Login:       "video",
 			DisplayName: "video",
@@ -310,7 +311,7 @@ func TestFavoritingYouTubeWithoutCatalogWorks(t *testing.T) {
 	favs := m.Favorites()
 	found := false
 	for _, f := range favs {
-		if f.Login == "video" && f.Platform == store.PlatformYouTube {
+		if f.Login == "video" && f.Platform == platform.YouTube {
 			found = true
 			break
 		}
@@ -320,7 +321,7 @@ func TestFavoritingYouTubeWithoutCatalogWorks(t *testing.T) {
 	}
 
 	st := m.list.toStoreState()
-	if len(st.Favorites) != 1 || st.Favorites[0].Platform != store.PlatformYouTube || st.Favorites[0].URL != "https://youtube.com/watch?v=video" {
+	if len(st.Favorites) != 1 || st.Favorites[0].Platform != platform.YouTube || st.Favorites[0].URL != "https://youtube.com/watch?v=video" {
 		t.Fatalf("favoritos persistidos = %+v, esperados YouTube e URL preservados", st.Favorites)
 	}
 }

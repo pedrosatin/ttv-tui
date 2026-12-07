@@ -12,6 +12,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func reliabilityOptions(srv *fakeIRCServer) Options {
@@ -36,7 +38,7 @@ func TestReliabilitySilentServer(t *testing.T) {
 	for {
 		select {
 		case ev := <-mgr.Events():
-			if ev.State == StateReconnecting {
+			if ev.State == catalog.ChatStateReconnecting {
 				if ev.Err == nil {
 					t.Fatal("missing reason")
 				}
@@ -83,7 +85,7 @@ func TestReliabilityHealthyServer(t *testing.T) {
 				case <-pings:
 					count++
 				case ev := <-mgr.Events():
-					if ev.State == StateReconnecting {
+					if ev.State == catalog.ChatStateReconnecting {
 						t.Fatalf("false disconnect: %v", ev.Err)
 					}
 				case <-deadline:
@@ -116,7 +118,7 @@ func TestReliabilitySendWithoutEcho(t *testing.T) {
 	}
 	waitConnected(t, mgr, gen)
 	for _, nonce := range []string{"one", "two"} {
-		if _, err := mgr.Send(SendRequest{Generation: gen, Channel: "test", Nonce: nonce, Body: nonce}); err != nil {
+		if _, err := mgr.Send(catalog.ChatSendRequest{Generation: gen, Channel: "test", Nonce: nonce, Body: nonce}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -129,8 +131,8 @@ func TestReliabilitySendWithoutEcho(t *testing.T) {
 		select {
 		case ev := <-mgr.Events():
 			for _, u := range ev.SendUpdates {
-				if u.Status == DeliveryDiscarded {
-					if u.Reason != RejectTimeout {
+				if u.Status == catalog.ChatDeliveryDiscarded {
+					if u.Reason != catalog.ChatRejectTimeout {
 						t.Fatalf("send %q discarded with reason %v, want RejectTimeout", u.Nonce, u.Reason)
 					}
 					rejected[u.Nonce] = true
@@ -176,7 +178,7 @@ func TestReliabilityHealthySimulatedDay(t *testing.T) {
 		go func() {
 			defer close(done)
 			for ev := range mgr.Events() {
-				if ev.State == StateReconnecting {
+				if ev.State == catalog.ChatStateReconnecting {
 					t.Errorf("false disconnect: %v", ev.Err)
 				}
 			}
@@ -230,21 +232,21 @@ func TestReliabilityBlockedWriteAndNoReplay(t *testing.T) {
 			t.Fatal(err)
 		}
 		waitConnected(t, mgr, gen)
-		if _, err := mgr.Send(SendRequest{Nonce: "stuck", Body: "do not replay"}); err != nil {
+		if _, err := mgr.Send(catalog.ChatSendRequest{Nonce: "stuck", Body: "do not replay"}); err != nil {
 			t.Fatal(err)
 		}
 		deadline := time.After(3 * time.Second)
 		for {
 			select {
 			case ev := <-mgr.Events():
-				if ev.State != StateReconnecting {
+				if ev.State != catalog.ChatStateReconnecting {
 					continue
 				}
-				if ev.Err == nil || len(ev.SendUpdates) != 1 || ev.SendUpdates[0].Status != DeliveryDiscarded {
+				if ev.Err == nil || len(ev.SendUpdates) != 1 || ev.SendUpdates[0].Status != catalog.ChatDeliveryDiscarded {
 					t.Fatalf("bad failure event: %+v", ev)
 				}
-				upd, err := mgr.Send(SendRequest{Nonce: "offline", Body: "offline"})
-				if err != ErrDisconnected || upd.Status != DeliveryDiscarded {
+				upd, err := mgr.Send(catalog.ChatSendRequest{Nonce: "offline", Body: "offline"})
+				if err != ErrDisconnected || upd.Status != catalog.ChatDeliveryDiscarded {
 					t.Fatalf("offline send queued: %+v %v", upd, err)
 				}
 				goto reconnect

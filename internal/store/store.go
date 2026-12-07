@@ -22,16 +22,6 @@ const DefaultMaxRecents = 50
 // and was renamed to a backup file (.bak).
 var ErrCorrupt = errors.New("state file corrupted")
 
-// Platform constants for supported streaming platforms.
-const (
-	PlatformTwitch  = platform.Twitch
-	PlatformKick    = platform.Kick
-	PlatformYouTube = platform.YouTube
-)
-
-// DefaultPlatform is the platform assigned to channels when none is specified.
-const DefaultPlatform = platform.Default
-
 // Channel represents the persistent metadata of a saved channel.
 type Channel struct {
 	Platform    string `json:"platform"`
@@ -84,7 +74,7 @@ func FromChannel(ch catalog.Channel) Channel {
 	}
 	plat := ch.Platform
 	if plat == "" {
-		plat = PlatformTwitch
+		plat = platform.Twitch
 	}
 	return Channel{
 		Platform:    plat,

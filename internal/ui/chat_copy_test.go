@@ -14,11 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/pedrosatin/ttv-tui/internal/chat"
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
@@ -120,8 +118,8 @@ func pathWithFakeBins(dir string) string {
 }
 
 func TestFormatChatCopyText_AuthorAndBody(t *testing.T) {
-	got := formatChatCopyText(catalog.ChatMessage{
-		Kind:        chat.MessageChat,
+	got := formatChatCopyText(ChatMessage{
+		Kind:        catalog.ChatMessageChat,
 		DisplayName: "Gaules",
 		User:        "gaules",
 		Body:        "salve tribo",
@@ -132,15 +130,15 @@ func TestFormatChatCopyText_AuthorAndBody(t *testing.T) {
 }
 
 func TestFormatChatCopyText_SystemIsBodyOnly(t *testing.T) {
-	got := formatChatCopyText(catalog.ChatMessage{
-		Kind: chat.MessageSystem,
+	got := formatChatCopyText(ChatMessage{
+		Kind: catalog.ChatMessageSystem,
 		Body: "Chat cleared by a moderator",
 	})
 	if got != "Chat cleared by a moderator" {
 		t.Fatalf("system copy = %q", got)
 	}
-	got = formatChatCopyText(catalog.ChatMessage{
-		Kind: chat.MessageNotice,
+	got = formatChatCopyText(ChatMessage{
+		Kind: catalog.ChatMessageNotice,
 		Body: "This room is now in slow mode",
 	})
 	if got != "This room is now in slow mode" {
@@ -149,8 +147,8 @@ func TestFormatChatCopyText_SystemIsBodyOnly(t *testing.T) {
 }
 
 func TestOSC52PayloadDecodesToAuthorText(t *testing.T) {
-	plain := formatChatCopyText(catalog.ChatMessage{
-		Kind:        chat.MessageChat,
+	plain := formatChatCopyText(ChatMessage{
+		Kind:        catalog.ChatMessageChat,
 		DisplayName: "autor",
 		Body:        "texto",
 	})
@@ -280,9 +278,9 @@ func TestCopyY_SystemMessage(t *testing.T) {
 	updated, _ := m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		Messages: []catalog.ChatMessage{{
+		Messages: []ChatMessage{{
 			Generation: 1,
-			Kind:       chat.MessageSystem,
+			Kind:       catalog.ChatMessageSystem,
 			ID:         "sys1",
 			Body:       "gaules timed out for 10s",
 		}},
@@ -708,7 +706,7 @@ func TestClipboardEnvironmentOrder(t *testing.T) {
 			prev := osc52Out
 			osc52Out = &buf
 			t.Cleanup(func() { osc52Out = prev })
-			message := catalog.ChatMessage{Kind: chat.MessageChat, DisplayName: "Foo", Body: "hello world"}
+			message := ChatMessage{Kind: catalog.ChatMessageChat, DisplayName: "Foo", Body: "hello world"}
 			payload := formatChatCopyText(message)
 			if payload != "Foo: hello world" {
 				t.Fatalf("payload = %q", payload)
@@ -798,12 +796,12 @@ func TestCopyOSC52RedirectedOutputFails(t *testing.T) {
 func TestOSC52NoticeNeverConfirmsCopy(t *testing.T) {
 	for _, lang := range []string{i18n.LangEN, i18n.LangPTBR} {
 		m := scrollFixture(t, lang, 0)
-		for _, message := range []catalog.ChatMessage{
-			{Kind: chat.MessageChat, DisplayName: "Foo", Body: "text"},
-			{Kind: chat.MessageChat, User: "foo"},
-			{Kind: chat.MessageChat, Body: "anonymous"},
-			{Kind: chat.MessageSystem, Body: "system"},
-			{Kind: chat.MessageNotice, Body: "notice"},
+		for _, message := range []ChatMessage{
+			{Kind: catalog.ChatMessageChat, DisplayName: "Foo", Body: "text"},
+			{Kind: catalog.ChatMessageChat, User: "foo"},
+			{Kind: catalog.ChatMessageChat, Body: "anonymous"},
+			{Kind: catalog.ChatMessageSystem, Body: "system"},
+			{Kind: catalog.ChatMessageNotice, Body: "notice"},
 		} {
 			notice := m.formatCopyNotice(message, formatChatCopyText(message), clipboardMethodOSC52)
 			lower := strings.ToLower(notice)

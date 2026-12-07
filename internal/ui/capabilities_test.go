@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
+	"github.com/pedrosatin/ttv-tui/internal/platform"
 	"github.com/pedrosatin/ttv-tui/internal/store"
 )
 
@@ -111,7 +112,7 @@ func TestUIStoreRoundTripPreservesNonTwitchPlatformAndURL(t *testing.T) {
 	s := store.New(path)
 
 	kickFav := store.Channel{
-		Platform:    store.PlatformKick,
+		Platform:    platform.Kick,
 		ID:          "kick:xqc",
 		Login:       "xqc",
 		DisplayName: "xqc",
@@ -133,14 +134,14 @@ func TestUIStoreRoundTripPreservesNonTwitchPlatformAndURL(t *testing.T) {
 
 	// Check UI loaded the favorite with correct platform and URL.
 	favs := m.Favorites()
-	if len(favs) != 1 || favs[0].Platform != store.PlatformKick || favs[0].URL != "https://kick.com/xqc" {
+	if len(favs) != 1 || favs[0].Platform != platform.Kick || favs[0].URL != "https://kick.com/xqc" {
 		t.Fatalf("UI Favorites: %+v, want kick channel with URL", favs)
 	}
 
 	// 3. Add a new Twitch channel in ModeChannels and toggle favorite to trigger store save.
 	m.list.mode = ModeChannels
 	m.list.channels = []catalog.Channel{
-		{Platform: store.PlatformTwitch, ID: "tw-1", Login: "streamer_tw", DisplayName: "Streamer TW"},
+		{Platform: platform.Twitch, ID: "tw-1", Login: "streamer_tw", DisplayName: "Streamer TW"},
 	}
 	m.reconcileHighlight()
 
@@ -164,8 +165,8 @@ func TestUIStoreRoundTripPreservesNonTwitchPlatformAndURL(t *testing.T) {
 	for _, f := range onDisk.Favorites {
 		if f.Login == "xqc" {
 			foundKick = true
-			if f.Platform != store.PlatformKick {
-				t.Fatalf("Kick channel platform was corrupted to %q, want %q", f.Platform, store.PlatformKick)
+			if f.Platform != platform.Kick {
+				t.Fatalf("Kick channel platform was corrupted to %q, want %q", f.Platform, platform.Kick)
 			}
 			if f.URL != "https://kick.com/xqc" {
 				t.Fatalf("Kick channel URL was corrupted to %q, want https://kick.com/xqc", f.URL)

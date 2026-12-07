@@ -93,14 +93,6 @@ func (t Target) Identity() string {
 	return t.URL
 }
 
-// TargetFromURL builds a Target with the given URL and optional extra streamlink arguments.
-func TargetFromURL(rawURL string, extra ...string) Target {
-	return Target{
-		URL:       rawURL,
-		ExtraArgs: slices.Clone(extra),
-	}
-}
-
 // checkStreamURL accepts only an absolute http(s) URL with a host and no
 // whitespace or control characters. The URL is a positional argument of
 // streamlink, so anything else (a leading "-" above all) could reach it as an

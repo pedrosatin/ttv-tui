@@ -1,4 +1,4 @@
-package twitch
+package catalog_test
 
 import (
 	"strings"
@@ -14,7 +14,7 @@ func TestPreferSearchChannelsExactFirstAmongOfflineClones(t *testing.T) {
 		{ID: "2", Login: "landonorris", DisplayName: "LandoNorris", Availability: catalog.AvailabilityOffline},
 		{ID: "3", Login: "landonorris16", DisplayName: "landonorris16", Availability: catalog.AvailabilityOffline},
 	}
-	got := PreferSearchChannels("landonorris", items)
+	got := catalog.PreferSearchChannels("landonorris", items)
 	if len(got) != 3 {
 		t.Fatalf("len = %d, want 3", len(got))
 	}
@@ -33,7 +33,7 @@ func TestPreferSearchChannelsExactOfflineBeatsLiveClone(t *testing.T) {
 		{ID: "clone", Login: "landonorris0481", DisplayName: "landonorris0481", Availability: catalog.AvailabilityLive},
 		{ID: "exact", Login: "landonorris", DisplayName: "LandoNorris", Availability: catalog.AvailabilityOffline},
 	}
-	got := PreferSearchChannels("  LandONorris  ", items)
+	got := catalog.PreferSearchChannels("  LandONorris  ", items)
 	if got[0].Login != "landonorris" {
 		t.Fatalf("first = %q, want exact landonorris (exact beats live clone)", got[0].Login)
 	}
@@ -47,7 +47,7 @@ func TestPreferSearchChannelsExactDisplayNameBeatsLiveClone(t *testing.T) {
 		{ID: "clone", Login: "fan_page", DisplayName: "fan_page", Availability: catalog.AvailabilityLive},
 		{ID: "name", Login: "koreanstreamer", DisplayName: "한글이름", Availability: catalog.AvailabilityOffline},
 	}
-	got := PreferSearchChannels(" 한글이름 ", items)
+	got := catalog.PreferSearchChannels(" 한글이름 ", items)
 	if got[0].ID != "name" {
 		t.Fatalf("first = %q, want exact display name", got[0].Login)
 	}
@@ -58,7 +58,7 @@ func TestPreferSearchChannelsExactLoginBeatsExactDisplayName(t *testing.T) {
 		{ID: "name", Login: "someoneelse", DisplayName: "Gaules", Availability: catalog.AvailabilityLive},
 		{ID: "login", Login: "gaules", DisplayName: "TheRealOne", Availability: catalog.AvailabilityOffline},
 	}
-	got := PreferSearchChannels("gaules", items)
+	got := catalog.PreferSearchChannels("gaules", items)
 	if got[0].ID != "login" || got[1].ID != "name" {
 		t.Fatalf("order = %q, %q; want login match then display name", got[0].ID, got[1].ID)
 	}
@@ -70,7 +70,7 @@ func TestPreferSearchChannelsLiveBeforeOfflineAmongNonExact(t *testing.T) {
 		{ID: "b", Login: "foo_live", DisplayName: "foo_live", Availability: catalog.AvailabilityLive},
 		{ID: "c", Login: "foo_unk", DisplayName: "foo_unk", Availability: catalog.AvailabilityUnknown},
 	}
-	got := PreferSearchChannels("other", items)
+	got := catalog.PreferSearchChannels("other", items)
 	if got[0].Login != "foo_live" {
 		t.Fatalf("first non-exact = %q, want live foo_live", got[0].Login)
 	}
@@ -81,18 +81,18 @@ func TestPreferSearchChannelsLiveBeforeOfflineAmongNonExact(t *testing.T) {
 }
 
 func TestPreferSearchChannelsEmptyQueryAndEmptyItems(t *testing.T) {
-	if got := PreferSearchChannels("", nil); got != nil {
+	if got := catalog.PreferSearchChannels("", nil); got != nil {
 		t.Fatalf("nil items: got %#v", got)
 	}
 	one := []catalog.Channel{{ID: "1", Login: "only", DisplayName: "Only"}}
-	if got := PreferSearchChannels("only", one); len(got) != 1 || got[0].Login != "only" {
+	if got := catalog.PreferSearchChannels("only", one); len(got) != 1 || got[0].Login != "only" {
 		t.Fatalf("single item: got %#v", got)
 	}
 	items := []catalog.Channel{
 		{ID: "1", Login: "a", DisplayName: "A", Availability: catalog.AvailabilityOffline},
 		{ID: "2", Login: "b", DisplayName: "B", Availability: catalog.AvailabilityLive},
 	}
-	got := PreferSearchChannels("   ", items)
+	got := catalog.PreferSearchChannels("   ", items)
 	if got[0].Login != "b" {
 		t.Fatalf("blank query should still prefer live, first = %q", got[0].Login)
 	}
@@ -103,7 +103,7 @@ func TestPreferSearchChannelsDoesNotMutateInput(t *testing.T) {
 		{ID: "1", Login: "clone", DisplayName: "clone", Availability: catalog.AvailabilityOffline},
 		{ID: "2", Login: "exact", DisplayName: "exact", Availability: catalog.AvailabilityOffline},
 	}
-	_ = PreferSearchChannels("exact", items)
+	_ = catalog.PreferSearchChannels("exact", items)
 	if items[0].Login != "clone" {
 		t.Fatalf("input mutated: first = %q", items[0].Login)
 	}
@@ -116,7 +116,7 @@ func TestPreferSearchCategoriesExactThenViewers(t *testing.T) {
 		{ID: "1", Name: "Teamfight Tactics", Viewers: catalog.IntPtr(4063)},
 		{ID: "3", Name: "Teamfight Manager", Viewers: nil},
 	}
-	got := PreferSearchCategories("teamfight tactics", items)
+	got := catalog.PreferSearchCategories("teamfight tactics", items)
 	if len(got) != 3 {
 		t.Fatalf("len = %d, want 3", len(got))
 	}
@@ -137,7 +137,7 @@ func TestPreferSearchCategoriesZeroViewersLast(t *testing.T) {
 		{ID: "a", Name: "Active Game", Viewers: catalog.IntPtr(10)},
 		{ID: "n", Name: "Null Game", Viewers: nil},
 	}
-	got := PreferSearchCategories("game", items)
+	got := catalog.PreferSearchCategories("game", items)
 	if got[0].Name != "Active Game" {
 		t.Fatalf("first = %q, want Active Game", got[0].Name)
 	}
@@ -152,7 +152,7 @@ func TestPreferSearchCategoriesDoesNotMutateInput(t *testing.T) {
 		{ID: "1", Name: "B", Viewers: catalog.IntPtr(1)},
 		{ID: "2", Name: "A", Viewers: catalog.IntPtr(9)},
 	}
-	_ = PreferSearchCategories("a", items)
+	_ = catalog.PreferSearchCategories("a", items)
 	if items[0].Name != "B" {
 		t.Fatalf("input mutated: first = %q", items[0].Name)
 	}

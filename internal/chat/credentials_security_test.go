@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestStrictHandshakeCredentials(t *testing.T) {
@@ -68,7 +70,7 @@ func TestInvalidCredentialsStopBeforeDial(t *testing.T) {
 		}
 		select {
 		case ev := <-m.Events():
-			if ev.State != StateError || ev.Err == nil || strings.Contains(ev.Err.Error(), "leakmark") {
+			if ev.State != catalog.ChatStateError || ev.Err == nil || strings.Contains(ev.Err.Error(), "leakmark") {
 				t.Fatal("expected one safe credential error")
 			}
 		case <-time.After(time.Second):

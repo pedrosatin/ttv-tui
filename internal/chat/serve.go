@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // lineResult is one complete IRC line read from the socket, or the error that
@@ -30,11 +32,11 @@ type connSession struct {
 	anon    bool
 	nick    string
 
-	roomState   *RoomState
+	roomState   *catalog.ChatRoomState
 	readTimeout time.Duration
 
-	batch      []Message
-	updates    []SendStatusUpdate
+	batch      []catalog.ChatMessage
+	updates    []catalog.ChatSendStatusUpdate
 	sendWaitCh <-chan time.Time
 
 	// connectedOnce turns true on welcome or our JOIN echo; the
@@ -81,7 +83,7 @@ func (s *connSession) open() error {
 		m.connected = true
 	}
 	m.mu.Unlock()
-	s.emit(SessionEvent{})
+	s.emit(catalog.ChatEvent{})
 	return nil
 }
 
@@ -100,10 +102,10 @@ func (s *connSession) write(line string, expiresAt time.Time) error {
 }
 
 // emit delivers ev as an event of this connection, in the connected state.
-func (s *connSession) emit(ev SessionEvent) {
+func (s *connSession) emit(ev catalog.ChatEvent) {
 	ev.Generation = s.gen
 	ev.Channel = s.channel
-	ev.State = StateConnected
+	ev.State = catalog.ChatStateConnected
 	ev.Anonymous = s.anon
 	s.m.emit(s.ctx, ev)
 }
@@ -117,12 +119,12 @@ func (s *connSession) flush() {
 	outUpds := s.updates
 	s.batch = nil
 	s.updates = nil
-	s.emit(SessionEvent{Messages: outMsgs, SendUpdates: outUpds})
+	s.emit(catalog.ChatEvent{Messages: outMsgs, SendUpdates: outUpds})
 }
 
 // addUpdate queues a delivery update for req to go out on the next flush.
-func (s *connSession) addUpdate(req SendRequest, status DeliveryStatus, reason RejectReason, detail string) {
-	s.updates = append(s.updates, SendStatusUpdate{
+func (s *connSession) addUpdate(req catalog.ChatSendRequest, status catalog.ChatDeliveryStatus, reason catalog.ChatRejectReason, detail string) {
+	s.updates = append(s.updates, catalog.ChatSendStatusUpdate{
 		Generation: s.gen,
 		Channel:    s.channel,
 		Nonce:      req.Nonce,
@@ -167,7 +169,7 @@ func (m *Manager) servesLocked(gen uint64, channel string) bool {
 
 // belongsElsewhere reports whether a queued request was composed for another
 // generation or channel.
-func belongsElsewhere(req SendRequest, gen uint64, channel string) bool {
+func belongsElsewhere(req catalog.ChatSendRequest, gen uint64, channel string) bool {
 	return (req.Generation != 0 && req.Generation != gen) ||
 		(req.Channel != "" && !strings.EqualFold(req.Channel, channel))
 }
@@ -198,7 +200,7 @@ func (s *connSession) sendNext() (more bool, err error) {
 		head.stopTimer()
 		m.pending = m.pending[1:]
 		m.mu.Unlock()
-		s.addUpdate(head.req, DeliveryDiscarded, RejectChannelSwitched, "")
+		s.addUpdate(head.req, catalog.ChatDeliveryDiscarded, catalog.ChatRejectChannelSwitched, "")
 		s.flush()
 		return true, nil
 	}
@@ -208,7 +210,7 @@ func (s *connSession) sendNext() (more bool, err error) {
 		head.stopTimer()
 		m.pending = m.pending[1:]
 		m.mu.Unlock()
-		s.addUpdate(head.req, DeliveryDiscarded, RejectRateLimited, "")
+		s.addUpdate(head.req, catalog.ChatDeliveryDiscarded, catalog.ChatRejectRateLimited, "")
 		s.flush()
 		return true, nil
 	}
@@ -232,7 +234,7 @@ func (s *connSession) sendNext() (more bool, err error) {
 		// recusada sem tocar o socket nem o limite.
 		head.stopTimer()
 		m.mu.Unlock()
-		s.addUpdate(head.req, DeliveryRejected, RejectOther, "")
+		s.addUpdate(head.req, catalog.ChatDeliveryRejected, catalog.ChatRejectOther, "")
 		s.flush()
 		return true, nil
 	}
@@ -328,7 +330,7 @@ func (s *connSession) handleLine(line string) error {
 			return nil
 		}
 		s.handleNotice(ev)
-		if reason, rejected := ClassifyRejectNotice(ev.MsgID, ev.Body); rejected && reason == RejectUnauthenticated {
+		if reason, rejected := ClassifyRejectNotice(ev.MsgID, ev.Body); rejected && reason == catalog.ChatRejectUnauthenticated {
 			return ErrAuthentication
 		}
 	case EventRoomState:
@@ -340,7 +342,7 @@ func (s *connSession) handleLine(line string) error {
 			return nil
 		}
 		s.flush()
-		s.emit(SessionEvent{ClearUser: ev.TargetUser, ClearMsgID: ev.TargetMsgID})
+		s.emit(catalog.ChatEvent{ClearUser: ev.TargetUser, ClearMsgID: ev.TargetMsgID})
 	case EventUserNotice:
 		s.handleUserNotice(ev)
 	case EventReconnect:
@@ -371,13 +373,13 @@ func (s *connSession) handlePrivMsg(ev Event) {
 		clientNonce = ev.Tags["client-nonce"]
 	}
 	if matched, ok := s.m.matchInFlight(clientNonce, ev.User); ok {
-		s.addUpdate(matched, DeliveryConfirmed, "", "")
+		s.addUpdate(matched, catalog.ChatDeliveryConfirmed, "", "")
 		s.flush()
 		return
 	}
-	s.batch = append(s.batch, Message{
+	s.batch = append(s.batch, catalog.ChatMessage{
 		Generation:  s.gen,
-		Kind:        MessageChat,
+		Kind:        catalog.ChatMessageChat,
 		FirstMsg:    ev.Tags["first-msg"] == "1",
 		ReceivedAt:  time.Now(),
 		ID:          ev.ID,
@@ -397,13 +399,13 @@ func (s *connSession) handlePrivMsg(ev Event) {
 func (s *connSession) handleNotice(ev Event) {
 	if reason, isReject := ClassifyRejectNotice(ev.MsgID, ev.Body); isReject {
 		if matched, ok := s.m.popEarliestInFlight(); ok {
-			s.addUpdate(matched, DeliveryRejected, reason, ev.Body)
+			s.addUpdate(matched, catalog.ChatDeliveryRejected, reason, ev.Body)
 		}
 	}
 	if ev.Body != "" {
-		s.batch = append(s.batch, Message{
+		s.batch = append(s.batch, catalog.ChatMessage{
 			Generation: s.gen,
-			Kind:       MessageNotice,
+			Kind:       catalog.ChatMessageNotice,
 			MsgID:      ev.MsgID,
 			Body:       ev.Body,
 		})
@@ -420,7 +422,7 @@ func (s *connSession) handleRoomState(ev Event) {
 	*s.roomState = ev.RoomDelta.Apply(*s.roomState)
 	rsCopy := *s.roomState
 	s.flush()
-	s.emit(SessionEvent{RoomState: &rsCopy})
+	s.emit(catalog.ChatEvent{RoomState: &rsCopy})
 }
 
 // handleClearChat publishes a chat clear, a timeout or a ban.
@@ -434,7 +436,7 @@ func (s *connSession) handleClearChat(ev Event) {
 		d := *ev.BanDuration
 		banDur = &d
 	}
-	s.emit(SessionEvent{ClearChat: true, ClearUser: ev.TargetUser, BanDuration: banDur})
+	s.emit(catalog.ChatEvent{ClearChat: true, ClearUser: ev.TargetUser, BanDuration: banDur})
 }
 
 // handleUserNotice queues a subscription, gift or raid line.
@@ -444,9 +446,9 @@ func (s *connSession) handleUserNotice(ev Event) {
 	}
 	// Every kind becomes a system line, including the ones this client
 	// does not know: the UI falls back on msg-id when system-msg is empty.
-	s.batch = append(s.batch, Message{
+	s.batch = append(s.batch, catalog.ChatMessage{
 		Generation:      s.gen,
-		Kind:            MessageSystem,
+		Kind:            catalog.ChatMessageSystem,
 		UserNotice:      true,
 		ID:              ev.ID,
 		User:            ev.User,
@@ -474,7 +476,7 @@ func (s *connSession) handleOther(ev Event) {
 		clientNonce = ev.Tags["client-nonce"]
 	}
 	if matched, ok := s.m.matchInFlightByUserState(clientNonce); ok {
-		s.addUpdate(matched, DeliveryConfirmed, "", "")
+		s.addUpdate(matched, catalog.ChatDeliveryConfirmed, "", "")
 		s.flush()
 	}
 }
@@ -487,7 +489,7 @@ func (m *Manager) connectAndServe(
 	gen uint64,
 	channel string,
 	anon bool,
-	roomState *RoomState,
+	roomState *catalog.ChatRoomState,
 	sendCh <-chan struct{},
 ) (connectedOnce bool, err error) {
 	ctx, cancel := context.WithCancel(ctx)

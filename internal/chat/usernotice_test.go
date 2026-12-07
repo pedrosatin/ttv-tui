@@ -5,6 +5,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // userNoticeLines follow the shape captured from live channels: announcement
@@ -93,9 +95,9 @@ func startUserNoticeSession(t *testing.T, lines ...string) (*Manager, uint64) {
 	return mgr, gen
 }
 
-func collectMessages(t *testing.T, mgr *Manager, gen uint64, want int) []Message {
+func collectMessages(t *testing.T, mgr *Manager, gen uint64, want int) []catalog.ChatMessage {
 	t.Helper()
-	var got []Message
+	var got []catalog.ChatMessage
 	deadline := time.After(3 * time.Second)
 	for len(got) < want {
 		select {
@@ -122,13 +124,13 @@ func TestManager_EveryUserNoticeBecomesOneSystemMessage(t *testing.T) {
 				t.Fatalf("got %d messages, want the notice and the chat line: %+v", len(got), got)
 			}
 			notice := got[0]
-			if notice.Kind != MessageSystem || !notice.UserNotice {
+			if notice.Kind != catalog.ChatMessageSystem || !notice.UserNotice {
 				t.Fatalf("notice = %+v, want a system line marked as USERNOTICE", notice)
 			}
 			if notice.MsgID != tc.msgID || notice.SystemMsg != tc.systemMsg || notice.Body != tc.body {
 				t.Fatalf("notice = %+v, want msg-id %q, system-msg %q, body %q", notice, tc.msgID, tc.systemMsg, tc.body)
 			}
-			if got[1].Kind != MessageChat || got[1].UserNotice || got[1].Body != "depois" {
+			if got[1].Kind != catalog.ChatMessageChat || got[1].UserNotice || got[1].Body != "depois" {
 				t.Fatalf("chat line after the notice = %+v", got[1])
 			}
 		})
@@ -140,7 +142,7 @@ func TestManager_EveryUserNoticeBecomesOneSystemMessage(t *testing.T) {
 func TestManager_LoneRaidIsDelivered(t *testing.T) {
 	mgr, gen := startUserNoticeSession(t, userNoticeLines[0].line)
 	got := collectMessages(t, mgr, gen, 1)
-	if got[0].MsgID != "raid" || got[0].Kind != MessageSystem {
+	if got[0].MsgID != "raid" || got[0].Kind != catalog.ChatMessageSystem {
 		t.Fatalf("got %+v", got[0])
 	}
 }
@@ -151,37 +153,37 @@ func TestManager_UserNoticeFromAnotherChannelIsDropped(t *testing.T) {
 		"@display-name=Bob;id=after :bob!bob@bob.tmi.twitch.tv PRIVMSG #gaules :depois",
 	)
 	got := collectMessages(t, mgr, gen, 1)
-	if len(got) != 1 || got[0].Kind != MessageChat {
+	if len(got) != 1 || got[0].Kind != catalog.ChatMessageChat {
 		t.Fatalf("got %+v, want only the chat line", got)
 	}
 }
 
 func TestByteSizeCountsSystemMsg(t *testing.T) {
-	plain := Message{Kind: MessageSystem, UserNotice: true}
-	withText := Message{Kind: MessageSystem, UserNotice: true, SystemMsg: "1234 raiders"}
+	plain := catalog.ChatMessage{Kind: catalog.ChatMessageSystem, UserNotice: true}
+	withText := catalog.ChatMessage{Kind: catalog.ChatMessageSystem, UserNotice: true, SystemMsg: "1234 raiders"}
 	if got, want := withText.ByteSize()-plain.ByteSize(), len(withText.SystemMsg); got != want {
 		t.Fatalf("ByteSize grew by %d, want %d", got, want)
 	}
 }
 
 func TestClassifyUserNotice(t *testing.T) {
-	cases := map[string]UserNoticeKind{
-		"sub":                UserNoticeSub,
-		"resub":              UserNoticeResub,
-		"resubscribe":        UserNoticeResub,
-		"subgift":            UserNoticeGift,
-		"anonsubgift":        UserNoticeGift,
-		"submysterygift":     UserNoticeGift,
-		"anonsubmysterygift": UserNoticeGift,
-		"raid":               UserNoticeRaid,
-		" RAID ":             UserNoticeRaid,
-		"announcement":       UserNoticeAnnouncement,
-		"unraid":             UserNoticeOther,
-		"viewermilestone":    UserNoticeOther,
-		"":                   UserNoticeOther,
+	cases := map[string]catalog.UserNoticeKind{
+		"sub":                catalog.UserNoticeSub,
+		"resub":              catalog.UserNoticeResub,
+		"resubscribe":        catalog.UserNoticeResub,
+		"subgift":            catalog.UserNoticeGift,
+		"anonsubgift":        catalog.UserNoticeGift,
+		"submysterygift":     catalog.UserNoticeGift,
+		"anonsubmysterygift": catalog.UserNoticeGift,
+		"raid":               catalog.UserNoticeRaid,
+		" RAID ":             catalog.UserNoticeRaid,
+		"announcement":       catalog.UserNoticeAnnouncement,
+		"unraid":             catalog.UserNoticeOther,
+		"viewermilestone":    catalog.UserNoticeOther,
+		"":                   catalog.UserNoticeOther,
 	}
 	for msgID, want := range cases {
-		if got := ClassifyUserNotice(msgID); got != want {
+		if got := catalog.ClassifyUserNotice(msgID); got != want {
 			t.Errorf("ClassifyUserNotice(%q) = %q, want %q", msgID, got, want)
 		}
 	}
@@ -195,7 +197,7 @@ func TestManager_CommunityGiftTagsReachBuffer(t *testing.T) {
 	if msgs[0].CommunityGiftID != "community" || msgs[0].GiftCount != 50 || msgs[1].GiftRecipient != "alice" {
 		t.Fatalf("gift metadata = %+v", msgs)
 	}
-	b := NewBuffer(0, 0)
+	b := catalog.NewChatBuffer(0, 0)
 	b.SetGeneration(gen)
 	for _, msg := range msgs {
 		b.Append(msg)

@@ -6,12 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
-
 	"github.com/charmbracelet/x/ansi"
-	"github.com/pedrosatin/ttv-tui/internal/chat"
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
-	"github.com/pedrosatin/ttv-tui/internal/twitch"
 )
 
 func assertAllLinesFit(t *testing.T, view string, maxWidth int) {
@@ -36,8 +33,8 @@ func TestListErrorIn80And120Columns(t *testing.T) {
 	}{
 		{
 			name: "network",
-			err: &twitch.Error{
-				Kind: twitch.Rede,
+			err: &catalog.Error{
+				Kind: catalog.Rede,
 				Op:   "categories",
 				Err:  errors.New("dial tcp: lookup gql.twitch.tv: no such host"),
 			},
@@ -52,8 +49,8 @@ func TestListErrorIn80And120Columns(t *testing.T) {
 		},
 		{
 			name: "contract",
-			err: &twitch.Error{
-				Kind: twitch.Contrato,
+			err: &catalog.Error{
+				Kind: catalog.Contrato,
 				Op:   "categories",
 				Err:  errors.New("unexpected EOF in GraphQL JSON response body"),
 			},
@@ -121,25 +118,25 @@ func TestListErrorIn80And120Columns(t *testing.T) {
 func TestChatHeaderStateIn80Columns(t *testing.T) {
 	langs := []string{i18n.LangPTBR, i18n.LangEN}
 	states := []struct {
-		state     catalog.ChatState
+		state     ChatState
 		wantState map[string]string
 	}{
 		{
-			state: catalog.ChatStateConnecting,
+			state: ChatStateConnecting,
 			wantState: map[string]string{
 				i18n.LangPTBR: "Conectando...",
 				i18n.LangEN:   "Connecting...",
 			},
 		},
 		{
-			state: catalog.ChatStateConnected,
+			state: ChatStateConnected,
 			wantState: map[string]string{
 				i18n.LangPTBR: "Conectado",
 				i18n.LangEN:   "Connected",
 			},
 		},
 		{
-			state: catalog.ChatStateReconnecting,
+			state: ChatStateReconnecting,
 			wantState: map[string]string{
 				i18n.LangPTBR: "Reconectando...",
 				i18n.LangEN:   "Reconnecting...",
@@ -207,13 +204,13 @@ func TestSendNoticeIn80Columns(t *testing.T) {
 			m, _, _ := setupTwoPanelModel(t)
 			m.catalog = cat
 			m = resize(m, 80, 20)
-			m = withChatMessages(t, m, catalog.ChatMessage{
-				Kind:        chat.MessageChat,
+			m = withChatMessages(t, m, ChatMessage{
+				Kind:        catalog.ChatMessageChat,
 				ID:          "send-1",
 				User:        "pedrosatin",
 				DisplayName: "pedrosatin",
 				Body:        "teste de envio",
-				Delivery:    chat.DeliverySending,
+				Delivery:    catalog.ChatDeliverySending,
 			})
 
 			v := m.View()
@@ -227,25 +224,25 @@ func TestSendNoticeIn80Columns(t *testing.T) {
 
 		t.Run(lang+"/rejected_message_with_reason", func(t *testing.T) {
 			reasons := []struct {
-				reason chat.RejectReason
+				reason catalog.ChatRejectReason
 				name   string
 			}{
-				{chat.RejectSlowMode, "slow_mode"},
-				{chat.RejectFollowersOnly, "followers_only"},
-				{chat.RejectSubsOnly, "subs_only"},
-				{chat.RejectRateLimited, "rate_limit"},
+				{catalog.ChatRejectSlowMode, "slow_mode"},
+				{catalog.ChatRejectFollowersOnly, "followers_only"},
+				{catalog.ChatRejectSubsOnly, "subs_only"},
+				{catalog.ChatRejectRateLimited, "rate_limit"},
 			}
 			for _, r := range reasons {
 				m, _, _ := setupTwoPanelModel(t)
 				m.catalog = cat
 				m = resize(m, 80, 20)
-				m = withChatMessages(t, m, catalog.ChatMessage{
-					Kind:         chat.MessageChat,
+				m = withChatMessages(t, m, ChatMessage{
+					Kind:         catalog.ChatMessageChat,
 					ID:           "rej-1",
 					User:         "pedrosatin",
 					DisplayName:  "pedrosatin",
 					Body:         "mensagem recusada",
-					Delivery:     chat.DeliveryRejected,
+					Delivery:     catalog.ChatDeliveryRejected,
 					RejectReason: r.reason,
 				})
 
@@ -329,8 +326,8 @@ func TestCapturePTY80Columns(t *testing.T) {
 		m, _, _ := setupTwoPanelModel(t)
 		m.catalog = catPT
 		m = resize(m, 80, 10)
-		m.list.err = &twitch.Error{
-			Kind: twitch.Rede,
+		m.list.err = &catalog.Error{
+			Kind: catalog.Rede,
 			Op:   "categories",
 			Err:  errors.New("dial tcp: lookup gql.twitch.tv: no such host"),
 		}
@@ -342,8 +339,8 @@ func TestCapturePTY80Columns(t *testing.T) {
 		m, _, _ := setupTwoPanelModel(t)
 		m.catalog = catPT
 		m = resize(m, 80, 10)
-		m.list.err = &twitch.Error{
-			Kind: twitch.Contrato,
+		m.list.err = &catalog.Error{
+			Kind: catalog.Contrato,
 			Op:   "categories",
 			Err:  errors.New("unexpected EOF in GraphQL JSON response body"),
 		}
@@ -353,11 +350,11 @@ func TestCapturePTY80Columns(t *testing.T) {
 	// CASO 2: Cabeçalho do chat em 80 colunas (conectando, conectado, reconectando)
 	for _, st := range []struct {
 		name  string
-		state catalog.ChatState
+		state ChatState
 	}{
-		{"Conectando", catalog.ChatStateConnecting},
-		{"Conectado", catalog.ChatStateConnected},
-		{"Reconectando", catalog.ChatStateReconnecting},
+		{"Conectando", ChatStateConnecting},
+		{"Conectado", ChatStateConnected},
+		{"Reconectando", ChatStateReconnecting},
 	} {
 		t.Run("Caso_2_Cabecalho_"+st.name+"_80_Colunas", func(t *testing.T) {
 			m, _, _ := setupTwoPanelModel(t)
@@ -375,24 +372,24 @@ func TestCapturePTY80Columns(t *testing.T) {
 		m.catalog = catPT
 		m = resize(m, 80, 12)
 		m = withChatMessages(t, m,
-			catalog.ChatMessage{
+			ChatMessage{
 				Generation:  1,
-				Kind:        chat.MessageChat,
+				Kind:        catalog.ChatMessageChat,
 				ID:          "m1",
 				User:        "pedrosatin",
 				DisplayName: "pedrosatin",
 				Body:        "mensagem para a tribo",
-				Delivery:    chat.DeliverySending,
+				Delivery:    catalog.ChatDeliverySending,
 			},
-			catalog.ChatMessage{
+			ChatMessage{
 				Generation:   1,
-				Kind:         chat.MessageChat,
+				Kind:         catalog.ChatMessageChat,
 				ID:           "m2",
 				User:         "pedrosatin",
 				DisplayName:  "pedrosatin",
 				Body:         "segunda mensagem rápida",
-				Delivery:     chat.DeliveryRejected,
-				RejectReason: chat.RejectSlowMode,
+				Delivery:     catalog.ChatDeliveryRejected,
+				RejectReason: catalog.ChatRejectSlowMode,
 			},
 		)
 		printScreen(t, "Caso 3a: Aviso de envio no chat (enviando e recusado com razão) em 80 colunas", m.View(), 80)

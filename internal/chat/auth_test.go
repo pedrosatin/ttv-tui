@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func authTestManager(t *testing.T, reply string, username string) (*Manager, *atomic.Int32) {
@@ -37,13 +39,13 @@ func authTestManager(t *testing.T, reply string, username string) (*Manager, *at
 	return mgr, &attempts
 }
 
-func authEvent(t *testing.T, mgr *Manager) SessionEvent {
+func authEvent(t *testing.T, mgr *Manager) catalog.ChatEvent {
 	t.Helper()
 	deadline := time.After(time.Second)
 	for {
 		select {
 		case ev := <-mgr.Events():
-			if ev.State == StateReconnecting || ev.State == StateError {
+			if ev.State == catalog.ChatStateReconnecting || ev.State == catalog.ChatStateError {
 				return ev
 			}
 		case <-deadline:
@@ -56,9 +58,9 @@ func TestAuthRefusalStopsAtThirdAttempt(t *testing.T) {
 	mgr, attempts := authTestManager(t, ":srv NOTICE * :Login authentication failed\r\n", "tester")
 	for i := 1; i <= 3; i++ {
 		ev := authEvent(t, mgr)
-		want := StateReconnecting
+		want := catalog.ChatStateReconnecting
 		if i == 3 {
-			want = StateError
+			want = catalog.ChatStateError
 		}
 		if ev.State != want || ev.Err == nil || ev.Anonymous {
 			t.Fatalf("attempt %d state=%s err=%v anonymous=%v", i, ev.State, ev.Err, ev.Anonymous)
@@ -101,7 +103,7 @@ func TestAuthBackoffOnlyResetsOnConfirmation(t *testing.T) {
 				if !tc.reset {
 					want *= time.Duration(1 << i)
 				}
-				if ev.State != StateReconnecting || ev.NextBackoff != want {
+				if ev.State != catalog.ChatStateReconnecting || ev.NextBackoff != want {
 					t.Fatalf("attempt %d state=%s backoff=%s want=%s", i+1, ev.State, ev.NextBackoff, want)
 				}
 			}
@@ -120,7 +122,7 @@ func TestAuthTokenWithoutUsernameNeverDials(t *testing.T) {
 		t.Fatal(err)
 	}
 	ev := authEvent(t, mgr)
-	if ev.State != StateError || ev.Err == nil || dials.Load() != 0 {
+	if ev.State != catalog.ChatStateError || ev.Err == nil || dials.Load() != 0 {
 		t.Fatalf("state=%s err=%v dials=%d", ev.State, ev.Err, dials.Load())
 	}
 }
@@ -146,11 +148,11 @@ func TestAuthRefusalsResetAfterConfirmedSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 1; i <= 5; i++ {
-		if ev := authEvent(t, mgr); ev.State != StateReconnecting {
+		if ev := authEvent(t, mgr); ev.State != catalog.ChatStateReconnecting {
 			t.Fatalf("event %d state=%s err=%v, want reconnecting", i, ev.State, ev.Err)
 		}
 	}
-	if ev := authEvent(t, mgr); ev.State != StateError {
+	if ev := authEvent(t, mgr); ev.State != catalog.ChatStateError {
 		t.Fatalf("third refusal after the welcome: state=%s, want error", ev.State)
 	}
 }

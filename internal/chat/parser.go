@@ -25,12 +25,6 @@ const (
 	EventMalformed  EventKind = "malformed"
 )
 
-// RoomState is an alias for catalog.ChatRoomState.
-type RoomState = catalog.ChatRoomState
-
-// RoomStateDelta is an alias for catalog.ChatRoomStateDelta.
-type RoomStateDelta = catalog.ChatRoomStateDelta
-
 // Event is the pure output of ParseLine for a single IRC line.
 type Event struct {
 	Kind        EventKind
@@ -60,8 +54,8 @@ type Event struct {
 	GiftRecipient    string
 	// SystemMsg is the Twitch-provided system-msg tag on USERNOTICE (English).
 	SystemMsg string
-	RoomState RoomState
-	RoomDelta RoomStateDelta
+	RoomState catalog.ChatRoomState
+	RoomDelta catalog.ChatRoomStateDelta
 }
 
 // ParseLine parses a single IRC line (with or without trailing \r\n) into a
@@ -70,7 +64,7 @@ func ParseLine(rawLine string) Event {
 	line := strings.TrimRight(rawLine, "\r\n")
 	ev := Event{
 		Raw: line,
-		RoomState: RoomState{
+		RoomState: catalog.ChatRoomState{
 			FollowersOnly: -1,
 		},
 	}
@@ -414,26 +408,9 @@ func populateUserNoticeTags(ev *Event) {
 	}
 }
 
-// UserNoticeKind is an alias for catalog.UserNoticeKind.
-type UserNoticeKind = catalog.UserNoticeKind
-
-const (
-	UserNoticeOther        = catalog.UserNoticeOther
-	UserNoticeSub          = catalog.UserNoticeSub
-	UserNoticeResub        = catalog.UserNoticeResub
-	UserNoticeGift         = catalog.UserNoticeGift
-	UserNoticeRaid         = catalog.UserNoticeRaid
-	UserNoticeAnnouncement = catalog.UserNoticeAnnouncement
-)
-
-// ClassifyUserNotice maps a USERNOTICE msg-id onto a UserNoticeKind.
-func ClassifyUserNotice(msgID string) UserNoticeKind {
-	return catalog.ClassifyUserNotice(msgID)
-}
-
 func populateRoomState(ev *Event) {
-	rs := RoomState{FollowersOnly: -1}
-	var delta RoomStateDelta
+	rs := catalog.ChatRoomState{FollowersOnly: -1}
+	var delta catalog.ChatRoomStateDelta
 	if ev.Tags != nil {
 		if v, ok := ev.Tags["slow"]; ok {
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {

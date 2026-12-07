@@ -296,26 +296,26 @@ func isIntegrityCheckFailed(errs []gqlErrorItem) bool {
 
 // gqlErrorsFailure classifies an errors array that came without the data the
 // parser needs. A resolver timeout is transient and is retried like a 5xx.
-func gqlErrorsFailure(op string, errs []gqlErrorItem) *Error {
+func gqlErrorsFailure(op string, errs []gqlErrorItem) *catalog.Error {
 	if isIntegrityCheckFailed(errs) {
-		return &Error{Platform: platform.Twitch, Kind: Contrato, Op: op, Err: errIntegrityCheck}
+		return &catalog.Error{Platform: platform.Twitch, Kind: catalog.Contrato, Op: op, Err: errIntegrityCheck}
 	}
-	kind := Contrato
+	kind := catalog.Contrato
 	for _, e := range errs {
 		if strings.EqualFold(e.Message, "service timeout") {
-			kind = Servidor
+			kind = catalog.Servidor
 		}
 	}
 	msg := strings.TrimSpace(errs[0].Message)
 	if msg == "" {
 		msg = "graphql error"
 	}
-	return &Error{Platform: platform.Twitch, Kind: kind, Op: op, Err: fmt.Errorf("graphql error: %s", msg)}
+	return &catalog.Error{Platform: platform.Twitch, Kind: kind, Op: op, Err: fmt.Errorf("graphql error: %s", msg)}
 }
 
 // erroredItems returns the list positions an error path points into: under
 // prefix ["users"], the path ["users", 3, "stream"] marks 3.
-func erroredItems(op string, errs []gqlErrorItem, size int, prefix ...string) (map[int]bool, *Error) {
+func erroredItems(op string, errs []gqlErrorItem, size int, prefix ...string) (map[int]bool, *catalog.Error) {
 	out := map[int]bool{}
 	for _, e := range errs {
 		if len(e.Path) <= len(prefix) {
@@ -336,19 +336,19 @@ func erroredItems(op string, errs []gqlErrorItem, size int, prefix ...string) (m
 		case float64:
 			index = int(n)
 			if float64(index) != n {
-				return nil, &Error{Platform: platform.Twitch, Kind: Contrato, Op: op, Err: fmt.Errorf("invalid error path index %v", n)}
+				return nil, &catalog.Error{Platform: platform.Twitch, Kind: catalog.Contrato, Op: op, Err: fmt.Errorf("invalid error path index %v", n)}
 			}
 		case string:
 			var err error
 			index, err = strconv.Atoi(n)
 			if err != nil {
-				return nil, &Error{Platform: platform.Twitch, Kind: Contrato, Op: op, Err: fmt.Errorf("invalid error path index %q: %w", n, err)}
+				return nil, &catalog.Error{Platform: platform.Twitch, Kind: catalog.Contrato, Op: op, Err: fmt.Errorf("invalid error path index %q: %w", n, err)}
 			}
 		default:
-			return nil, &Error{Platform: platform.Twitch, Kind: Contrato, Op: op, Err: fmt.Errorf("invalid error path index %v", n)}
+			return nil, &catalog.Error{Platform: platform.Twitch, Kind: catalog.Contrato, Op: op, Err: fmt.Errorf("invalid error path index %v", n)}
 		}
 		if index < 0 || index >= size {
-			return nil, &Error{Platform: platform.Twitch, Kind: Contrato, Op: op, Err: fmt.Errorf("error path index %d outside list of size %d", index, size)}
+			return nil, &catalog.Error{Platform: platform.Twitch, Kind: catalog.Contrato, Op: op, Err: fmt.Errorf("error path index %d outside list of size %d", index, size)}
 		}
 		out[index] = true
 	}
@@ -492,9 +492,9 @@ func (s *GQLSource) Categories(ctx context.Context, page catalog.PageRequest) (c
 	const op = "categories"
 
 	if err := ctx.Err(); err != nil {
-		return catalog.Page[catalog.Category]{}, &Error{
+		return catalog.Page[catalog.Category]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Rede,
+			Kind:     catalog.Rede,
 			Op:       op,
 			Err:      fmt.Errorf("context canceled before request: %w", err),
 		}
@@ -525,9 +525,9 @@ func (s *GQLSource) Categories(ctx context.Context, page catalog.PageRequest) (c
 		Variables: vars,
 	})
 	if err != nil {
-		return catalog.Page[catalog.Category]{}, &Error{
+		return catalog.Page[catalog.Category]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("encode graphql request: %w", err),
 		}
@@ -551,9 +551,9 @@ func (s *GQLSource) Channels(ctx context.Context, categoryID string, page catalo
 	const op = "channels"
 
 	if err := ctx.Err(); err != nil {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Rede,
+			Kind:     catalog.Rede,
 			Op:       op,
 			Err:      fmt.Errorf("context canceled before request: %w", err),
 		}
@@ -561,9 +561,9 @@ func (s *GQLSource) Channels(ctx context.Context, categoryID string, page catalo
 
 	catKey := strings.TrimSpace(categoryID)
 	if catKey == "" {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      errors.New("categoryID is required"),
 		}
@@ -604,15 +604,15 @@ func (s *GQLSource) Channels(ctx context.Context, categoryID string, page catalo
 		Variables: vars,
 	})
 	if err != nil {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("encode graphql request: %w", err),
 		}
 	}
 
-	res, reqErr := executeWithRetry(s, ctx, op, payload, func(body []byte) (catalog.Page[catalog.Channel], *Error) {
+	res, reqErr := executeWithRetry(s, ctx, op, payload, func(body []byte) (catalog.Page[catalog.Channel], *catalog.Error) {
 		return s.parseChannelsResponse(body, catKey)
 	})
 	if reqErr != nil {
@@ -631,9 +631,9 @@ func (s *GQLSource) Search(ctx context.Context, query string) (catalog.Page[cata
 	const op = "search"
 
 	if err := ctx.Err(); err != nil {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Rede,
+			Kind:     catalog.Rede,
 			Op:       op,
 			Err:      fmt.Errorf("context canceled before request: %w", err),
 		}
@@ -662,9 +662,9 @@ func (s *GQLSource) Search(ctx context.Context, query string) (catalog.Page[cata
 		Variables: vars,
 	})
 	if err != nil {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("encode graphql request: %w", err),
 		}
@@ -675,7 +675,7 @@ func (s *GQLSource) Search(ctx context.Context, query string) (catalog.Page[cata
 		return catalog.Page[catalog.Channel]{}, reqErr
 	}
 	// Prefer an exact name, then live among clones; see PreferSearchChannels.
-	res.Items = PreferSearchChannels(q, res.Items)
+	res.Items = catalog.PreferSearchChannels(q, res.Items)
 	s.setCachedChannels(cacheKey, res)
 	return res, nil
 }
@@ -685,9 +685,9 @@ func (s *GQLSource) SearchCategories(ctx context.Context, query string) ([]catal
 	const op = "searchCategories"
 
 	if err := ctx.Err(); err != nil {
-		return nil, &Error{
+		return nil, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Rede,
+			Kind:     catalog.Rede,
 			Op:       op,
 			Err:      fmt.Errorf("context canceled before request: %w", err),
 		}
@@ -710,9 +710,9 @@ func (s *GQLSource) SearchCategories(ctx context.Context, query string) ([]catal
 		},
 	})
 	if err != nil {
-		return nil, &Error{
+		return nil, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("encode graphql request: %w", err),
 		}
@@ -722,7 +722,7 @@ func (s *GQLSource) SearchCategories(ctx context.Context, query string) ([]catal
 	if reqErr != nil {
 		return nil, reqErr
 	}
-	res.Items = PreferSearchCategories(q, res.Items)
+	res.Items = catalog.PreferSearchCategories(q, res.Items)
 	s.rememberCategories(res.Items)
 	s.setCachedCategories(cacheKey, res)
 	return res.Items, nil
@@ -742,9 +742,9 @@ func (s *GQLSource) ChannelsByLogins(ctx context.Context, logins []string) ([]ca
 	const op = "channelsByLogins"
 
 	if err := ctx.Err(); err != nil {
-		return nil, &Error{
+		return nil, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Rede,
+			Kind:     catalog.Rede,
 			Op:       op,
 			Err:      fmt.Errorf("context canceled before request: %w", err),
 		}
@@ -764,9 +764,9 @@ func (s *GQLSource) ChannelsByLogins(ctx context.Context, logins []string) ([]ca
 			},
 		})
 		if err != nil {
-			return nil, &Error{
+			return nil, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("encode graphql request: %w", err),
 			}
@@ -804,11 +804,11 @@ func executeWithRetry[T any](
 	ctx context.Context,
 	op string,
 	payload []byte,
-	parse func(body []byte) (catalog.Page[T], *Error),
-) (catalog.Page[T], *Error) {
-	var lastErr *Error
+	parse func(body []byte) (catalog.Page[T], *catalog.Error),
+) (catalog.Page[T], *catalog.Error) {
+	var lastErr *catalog.Error
 	for attempt := 0; attempt < 2; attempt++ {
-		res, reqErr := doAttempt(s, ctx, op, payload, func(body []byte) (catalog.Page[T], *Error) {
+		res, reqErr := doAttempt(s, ctx, op, payload, func(body []byte) (catalog.Page[T], *catalog.Error) {
 			// Retry resolver timeouts once even when the response also has data.
 			// The final attempt uses the parser's partial-data handling.
 			if attempt == 0 {
@@ -816,7 +816,7 @@ func executeWithRetry[T any](
 					Errors []gqlErrorItem `json:"errors"`
 				}
 				if json.Unmarshal(body, &envelope) == nil && len(envelope.Errors) > 0 {
-					if err := gqlErrorsFailure(op, envelope.Errors); err.Kind == Servidor {
+					if err := gqlErrorsFailure(op, envelope.Errors); err.Kind == catalog.Servidor {
 						return catalog.Page[T]{}, err
 					}
 				}
@@ -839,16 +839,16 @@ func executeWithRetry[T any](
 		}
 
 		switch lastErr.Kind {
-		case Rede, Servidor:
+		case catalog.Rede, catalog.Servidor:
 			if sleepErr := s.sleep(ctx, s.retryBackoff); sleepErr != nil {
-				return catalog.Page[T]{}, &Error{
+				return catalog.Page[T]{}, &catalog.Error{
 					Platform: platform.Twitch,
-					Kind:     Rede,
+					Kind:     catalog.Rede,
 					Op:       op,
 					Err:      fmt.Errorf("retry backoff interrupted: %w", sleepErr),
 				}
 			}
-		case RateLimit:
+		case catalog.RateLimit:
 			// Respect Ratelimit-Reset when present on HTTP 429.
 			if lastErr.ResetAfter <= 0 && lastErr.ResetAt.IsZero() {
 				return catalog.Page[T]{}, lastErr
@@ -857,9 +857,9 @@ func executeWithRetry[T any](
 				return catalog.Page[T]{}, lastErr
 			}
 			if sleepErr := s.sleep(ctx, lastErr.ResetAfter); sleepErr != nil {
-				return catalog.Page[T]{}, &Error{
+				return catalog.Page[T]{}, &catalog.Error{
 					Platform:   platform.Twitch,
-					Kind:       RateLimit,
+					Kind:       catalog.RateLimit,
 					Op:         op,
 					StatusCode: lastErr.StatusCode,
 					ResetAfter: lastErr.ResetAfter,
@@ -881,16 +881,16 @@ func doAttempt[T any](
 	ctx context.Context,
 	op string,
 	payload []byte,
-	parse func(body []byte) (catalog.Page[T], *Error),
-) (catalog.Page[T], *Error) {
+	parse func(body []byte) (catalog.Page[T], *catalog.Error),
+) (catalog.Page[T], *catalog.Error) {
 	reqCtx, cancel := context.WithTimeout(ctx, s.requestTimeout)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, s.endpoint, bytes.NewReader(payload))
 	if err != nil {
-		return catalog.Page[T]{}, &Error{
+		return catalog.Page[T]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("build http request: %w", err),
 		}
@@ -900,9 +900,9 @@ func doAttempt[T any](
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return catalog.Page[T]{}, &Error{
+		return catalog.Page[T]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Rede,
+			Kind:     catalog.Rede,
 			Op:       op,
 			Err:      fmt.Errorf("execute http request: %w", err),
 		}
@@ -915,13 +915,13 @@ func doAttempt[T any](
 
 	if resp.StatusCode != http.StatusOK {
 		switch kind := catalog.HTTPStatusKind(resp.StatusCode); kind {
-		case RateLimit:
+		case catalog.RateLimit:
 			resetAfter, resetAt, hasReset := s.parseRateLimitReset(resp.Header)
 			msg := "rate limit exceeded (HTTP 429)"
 			if hasReset {
 				msg = fmt.Sprintf("rate limit exceeded (HTTP 429, reset in %s)", resetAfter.Round(time.Second))
 			}
-			return catalog.Page[T]{}, &Error{
+			return catalog.Page[T]{}, &catalog.Error{
 				Platform:   platform.Twitch,
 				Kind:       kind,
 				Op:         op,
@@ -930,8 +930,8 @@ func doAttempt[T any](
 				ResetAt:    resetAt,
 				Err:        errors.New(msg),
 			}
-		case Servidor:
-			return catalog.Page[T]{}, &Error{
+		case catalog.Servidor:
+			return catalog.Page[T]{}, &catalog.Error{
 				Platform:   platform.Twitch,
 				Kind:       kind,
 				Op:         op,
@@ -939,7 +939,7 @@ func doAttempt[T any](
 				Err:        fmt.Errorf("upstream server error: status %d", resp.StatusCode),
 			}
 		default:
-			return catalog.Page[T]{}, &Error{
+			return catalog.Page[T]{}, &catalog.Error{
 				Platform:   platform.Twitch,
 				Kind:       kind,
 				Op:         op,
@@ -951,17 +951,17 @@ func doAttempt[T any](
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxGQLResponseBytes+1))
 	if err != nil {
-		return catalog.Page[T]{}, &Error{
+		return catalog.Page[T]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Rede,
+			Kind:     catalog.Rede,
 			Op:       op,
 			Err:      fmt.Errorf("read response body: %w", err),
 		}
 	}
 	if int64(len(body)) > maxGQLResponseBytes {
-		return catalog.Page[T]{}, &Error{
+		return catalog.Page[T]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("read response body: %w", ErrResponseTooLarge),
 		}
@@ -970,14 +970,14 @@ func doAttempt[T any](
 	return parse(body)
 }
 
-func (s *GQLSource) parseCategoriesResponse(body []byte) (catalog.Page[catalog.Category], *Error) {
+func (s *GQLSource) parseCategoriesResponse(body []byte) (catalog.Page[catalog.Category], *catalog.Error) {
 	const op = "categories"
 
 	var gqlResp gqlCategoriesResponse
 	if err := json.Unmarshal(body, &gqlResp); err != nil {
-		return catalog.Page[catalog.Category]{}, &Error{
+		return catalog.Page[catalog.Category]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("decode graphql json: %w", err),
 		}
@@ -988,9 +988,9 @@ func (s *GQLSource) parseCategoriesResponse(body []byte) (catalog.Page[catalog.C
 	}
 
 	if gqlResp.Data == nil || gqlResp.Data.Games == nil {
-		return catalog.Page[catalog.Category]{}, &Error{
+		return catalog.Page[catalog.Category]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      errors.New("missing data.games in graphql response"),
 		}
@@ -1007,9 +1007,9 @@ func (s *GQLSource) parseCategoriesResponse(body []byte) (catalog.Page[catalog.C
 			lastCursor = edge.Cursor
 		}
 		if edge.Node == nil {
-			return catalog.Page[catalog.Category]{}, &Error{
+			return catalog.Page[catalog.Category]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("edge %d has null node", i),
 			}
@@ -1017,9 +1017,9 @@ func (s *GQLSource) parseCategoriesResponse(body []byte) (catalog.Page[catalog.C
 		id := strings.TrimSpace(edge.Node.ID)
 		name := strings.TrimSpace(edge.Node.Name)
 		if id == "" || name == "" {
-			return catalog.Page[catalog.Category]{}, &Error{
+			return catalog.Page[catalog.Category]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("edge %d missing required category identity (id=%q, name=%q)", i, id, name),
 			}
@@ -1060,14 +1060,14 @@ func (s *GQLSource) parseCategoriesResponse(body []byte) (catalog.Page[catalog.C
 	}, nil
 }
 
-func (s *GQLSource) parseChannelsResponse(body []byte, fallbackCategoryID string) (catalog.Page[catalog.Channel], *Error) {
+func (s *GQLSource) parseChannelsResponse(body []byte, fallbackCategoryID string) (catalog.Page[catalog.Channel], *catalog.Error) {
 	const op = "channels"
 
 	var gqlResp gqlChannelsResponse
 	if err := json.Unmarshal(body, &gqlResp); err != nil {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("decode graphql json: %w", err),
 		}
@@ -1078,9 +1078,9 @@ func (s *GQLSource) parseChannelsResponse(body []byte, fallbackCategoryID string
 	}
 
 	if gqlResp.Data == nil || gqlResp.Data.Game == nil || gqlResp.Data.Game.Streams == nil {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      errors.New("missing data.game.streams in graphql response"),
 		}
@@ -1106,9 +1106,9 @@ func (s *GQLSource) parseChannelsResponse(body []byte, fallbackCategoryID string
 			lastCursor = edge.Cursor
 		}
 		if edge.Node == nil || edge.Node.Broadcaster == nil {
-			return catalog.Page[catalog.Channel]{}, &Error{
+			return catalog.Page[catalog.Channel]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("edge %d has null stream node or broadcaster", i),
 			}
@@ -1116,9 +1116,9 @@ func (s *GQLSource) parseChannelsResponse(body []byte, fallbackCategoryID string
 		login := strings.TrimSpace(edge.Node.Broadcaster.Login)
 		displayName := strings.TrimSpace(edge.Node.Broadcaster.DisplayName)
 		if login == "" || displayName == "" {
-			return catalog.Page[catalog.Channel]{}, &Error{
+			return catalog.Page[catalog.Channel]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("edge %d missing required channel identity (login=%q, displayName=%q)", i, login, displayName),
 			}
@@ -1183,14 +1183,14 @@ func (s *GQLSource) parseChannelsResponse(body []byte, fallbackCategoryID string
 	}, nil
 }
 
-func (s *GQLSource) parseSearchResponse(body []byte) (catalog.Page[catalog.Channel], *Error) {
+func (s *GQLSource) parseSearchResponse(body []byte) (catalog.Page[catalog.Channel], *catalog.Error) {
 	const op = "search"
 
 	var gqlResp gqlSearchResponse
 	if err := json.Unmarshal(body, &gqlResp); err != nil {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("decode graphql json: %w", err),
 		}
@@ -1201,9 +1201,9 @@ func (s *GQLSource) parseSearchResponse(body []byte) (catalog.Page[catalog.Chann
 	}
 
 	if gqlResp.Data == nil || gqlResp.Data.SearchFor == nil || gqlResp.Data.SearchFor.Channels == nil {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      errors.New("missing data.searchFor.channels in graphql response"),
 		}
@@ -1224,9 +1224,9 @@ func (s *GQLSource) parseSearchResponse(body []byte) (catalog.Page[catalog.Chann
 			dropFailedStream(&edge.Item.Stream)
 		}
 		if edge.Item == nil {
-			return catalog.Page[catalog.Channel]{}, &Error{
+			return catalog.Page[catalog.Channel]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("edge %d has null item", i),
 			}
@@ -1234,9 +1234,9 @@ func (s *GQLSource) parseSearchResponse(body []byte) (catalog.Page[catalog.Chann
 		login := strings.TrimSpace(edge.Item.Login)
 		displayName := strings.TrimSpace(edge.Item.DisplayName)
 		if login == "" || displayName == "" {
-			return catalog.Page[catalog.Channel]{}, &Error{
+			return catalog.Page[catalog.Channel]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("edge %d missing required channel identity (login=%q, displayName=%q)", i, login, displayName),
 			}
@@ -1256,9 +1256,9 @@ func (s *GQLSource) parseSearchResponse(body []byte) (catalog.Page[catalog.Chann
 			DisplayName: displayName,
 		}
 		if err := applySearchStream(&ch, edge.Item.Stream); err != nil {
-			return catalog.Page[catalog.Channel]{}, &Error{
+			return catalog.Page[catalog.Channel]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("edge %d stream: %w", i, err),
 			}
@@ -1273,14 +1273,14 @@ func (s *GQLSource) parseSearchResponse(body []byte) (catalog.Page[catalog.Chann
 	}, nil
 }
 
-func (s *GQLSource) parseSearchCategoriesResponse(body []byte) (catalog.Page[catalog.Category], *Error) {
+func (s *GQLSource) parseSearchCategoriesResponse(body []byte) (catalog.Page[catalog.Category], *catalog.Error) {
 	const op = "searchCategories"
 
 	var gqlResp gqlSearchResponse
 	if err := json.Unmarshal(body, &gqlResp); err != nil {
-		return catalog.Page[catalog.Category]{}, &Error{
+		return catalog.Page[catalog.Category]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("decode graphql json: %w", err),
 		}
@@ -1291,9 +1291,9 @@ func (s *GQLSource) parseSearchCategoriesResponse(body []byte) (catalog.Page[cat
 	}
 
 	if gqlResp.Data == nil || gqlResp.Data.SearchFor == nil || gqlResp.Data.SearchFor.Games == nil {
-		return catalog.Page[catalog.Category]{}, &Error{
+		return catalog.Page[catalog.Category]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      errors.New("missing data.searchFor.games in graphql response"),
 		}
@@ -1310,18 +1310,18 @@ func (s *GQLSource) parseSearchCategoriesResponse(body []byte) (catalog.Page[cat
 			continue
 		}
 		if edge.Item == nil {
-			return catalog.Page[catalog.Category]{}, &Error{
+			return catalog.Page[catalog.Category]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("edge %d has null item", i),
 			}
 		}
 		name := strings.TrimSpace(edge.Item.Name)
 		if name == "" {
-			return catalog.Page[catalog.Category]{}, &Error{
+			return catalog.Page[catalog.Category]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("edge %d missing required category name", i),
 			}
@@ -1348,14 +1348,14 @@ func (s *GQLSource) parseSearchCategoriesResponse(body []byte) (catalog.Page[cat
 	}, nil
 }
 
-func (s *GQLSource) parseUsersByLoginsResponse(body []byte) (catalog.Page[catalog.Channel], *Error) {
+func (s *GQLSource) parseUsersByLoginsResponse(body []byte) (catalog.Page[catalog.Channel], *catalog.Error) {
 	const op = "channelsByLogins"
 
 	var gqlResp gqlUsersByLoginsResponse
 	if err := json.Unmarshal(body, &gqlResp); err != nil {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      fmt.Errorf("decode graphql json: %w", err),
 		}
@@ -1366,9 +1366,9 @@ func (s *GQLSource) parseUsersByLoginsResponse(body []byte) (catalog.Page[catalo
 	}
 
 	if gqlResp.Data == nil {
-		return catalog.Page[catalog.Channel]{}, &Error{
+		return catalog.Page[catalog.Channel]{}, &catalog.Error{
 			Platform: platform.Twitch,
-			Kind:     Contrato,
+			Kind:     catalog.Contrato,
 			Op:       op,
 			Err:      errors.New("missing data.users in graphql response"),
 		}
@@ -1390,9 +1390,9 @@ func (s *GQLSource) parseUsersByLoginsResponse(body []byte) (catalog.Page[catalo
 		login := strings.TrimSpace(user.Login)
 		displayName := strings.TrimSpace(user.DisplayName)
 		if login == "" || displayName == "" {
-			return catalog.Page[catalog.Channel]{}, &Error{
+			return catalog.Page[catalog.Channel]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("user %d missing required identity (login=%q, displayName=%q)", i, login, displayName),
 			}
@@ -1412,9 +1412,9 @@ func (s *GQLSource) parseUsersByLoginsResponse(body []byte) (catalog.Page[catalo
 			DisplayName: displayName,
 		}
 		if err := applySearchStream(&ch, user.Stream); err != nil {
-			return catalog.Page[catalog.Channel]{}, &Error{
+			return catalog.Page[catalog.Channel]{}, &catalog.Error{
 				Platform: platform.Twitch,
-				Kind:     Contrato,
+				Kind:     catalog.Contrato,
 				Op:       op,
 				Err:      fmt.Errorf("user %d stream: %w", i, err),
 			}

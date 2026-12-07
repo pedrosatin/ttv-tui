@@ -10,9 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/pedrosatin/ttv-tui/internal/chat"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
-	"github.com/pedrosatin/ttv-tui/internal/twitch"
 )
 
 func setupTwoPanelModel(t *testing.T) (Model, *fakePlayback, *fakeChat) {
@@ -72,7 +70,7 @@ func setupTwoPanelModel(t *testing.T) (Model, *fakePlayback, *fakeChat) {
 	// Mark player playing at vol 85 and chat connected with messages.
 	updated, _ = m.Update(PlayerStatusMsg{
 		Generation: 1,
-		State:      catalog.PlayerStatePlaying,
+		State:      PlayerStatePlaying,
 		Login:      "gaules",
 		Volume:     85,
 	})
@@ -81,10 +79,10 @@ func setupTwoPanelModel(t *testing.T) (Model, *fakePlayback, *fakeChat) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      catalog.ChatStateConnected,
-		Messages: []catalog.ChatMessage{
-			{Generation: 1, Kind: chat.MessageChat, ID: "1", User: "tribo1", DisplayName: "TriboOne", Body: "VAMO TRIBO!"},
-			{Generation: 1, Kind: chat.MessageChat, ID: "2", User: "tribo2", DisplayName: "TriboTwo", Body: "Que jogada absurda"},
+		State:      ChatStateConnected,
+		Messages: []ChatMessage{
+			{Generation: 1, Kind: catalog.ChatMessageChat, ID: "1", User: "tribo1", DisplayName: "TriboOne", Body: "VAMO TRIBO!"},
+			{Generation: 1, Kind: catalog.ChatMessageChat, ID: "2", User: "tribo2", DisplayName: "TriboTwo", Body: "Que jogada absurda"},
 		},
 	})
 	m = updated.(Model)
@@ -296,11 +294,11 @@ func TestVisualTruncationUnicodeCJKAndEmojiNeverOverflowWidth(t *testing.T) {
 	updated, _ := m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      catalog.ChatStateConnected,
-		Messages: []catalog.ChatMessage{
+		State:      ChatStateConnected,
+		Messages: []ChatMessage{
 			{
 				Generation:  1,
-				Kind:        chat.MessageChat,
+				Kind:        catalog.ChatMessageChat,
 				ID:          "u1",
 				User:        "unicodefan",
 				DisplayName: "日本語ユーザー🎌",
@@ -434,22 +432,22 @@ func TestIndependentStates_CtrlRPlayerErrorAndChatError(t *testing.T) {
 	if fc.stopped != 0 {
 		t.Fatalf("Ctrl+R must not stop chat; fc.stopped = %d", fc.stopped)
 	}
-	if m.PlayerState() != catalog.PlayerStatePlaying || m.ChatState() != catalog.ChatStateConnected {
+	if m.PlayerState() != PlayerStatePlaying || m.ChatState() != ChatStateConnected {
 		t.Fatalf("states after Ctrl+R: Player=%q Chat=%q", m.PlayerState(), m.ChatState())
 	}
 
 	// 2. Player error does not close or disconnect the chat.
 	updated, _ = m.Update(PlayerStatusMsg{
 		Generation: 1,
-		State:      catalog.PlayerStateError,
+		State:      PlayerStateError,
 		Login:      "gaules",
 		LastLine:   "streamlink exited with code 1",
 	})
 	m = updated.(Model)
-	if m.PlayerState() != catalog.PlayerStateError {
+	if m.PlayerState() != PlayerStateError {
 		t.Fatalf("PlayerState = %q, want error", m.PlayerState())
 	}
-	if m.ChatState() != catalog.ChatStateConnected || fc.stopped != 0 {
+	if m.ChatState() != ChatStateConnected || fc.stopped != 0 {
 		t.Fatalf("player error must not affect chat: ChatState=%q fc.stopped=%d", m.ChatState(), fc.stopped)
 	}
 	plain := ansi.Strip(m.View())
@@ -460,7 +458,7 @@ func TestIndependentStates_CtrlRPlayerErrorAndChatError(t *testing.T) {
 	// Restore player to playing, then trigger a chat error -> must not stop the player.
 	updated, _ = m.Update(PlayerStatusMsg{
 		Generation: 1,
-		State:      catalog.PlayerStatePlaying,
+		State:      PlayerStatePlaying,
 		Login:      "gaules",
 		Volume:     80,
 	})
@@ -469,14 +467,14 @@ func TestIndependentStates_CtrlRPlayerErrorAndChatError(t *testing.T) {
 	updated, _ = m.Update(ChatEventMsg{
 		Generation: 1,
 		Channel:    "gaules",
-		State:      catalog.ChatStateError,
+		State:      ChatStateError,
 		ErrText:    "TLS handshake timeout",
 	})
 	m = updated.(Model)
-	if m.ChatState() != catalog.ChatStateError {
+	if m.ChatState() != ChatStateError {
 		t.Fatalf("ChatState = %q, want error", m.ChatState())
 	}
-	if m.PlayerState() != catalog.PlayerStatePlaying || pb.stopped != 0 {
+	if m.PlayerState() != PlayerStatePlaying || pb.stopped != 0 {
 		t.Fatalf("chat error must not stop player: PlayerState=%q pb.stopped=%d", m.PlayerState(), pb.stopped)
 	}
 	plain = ansi.Strip(m.View())
@@ -485,7 +483,7 @@ func TestIndependentStates_CtrlRPlayerErrorAndChatError(t *testing.T) {
 	}
 
 	// 4. Navigation error in list does not stop player or chat.
-	m.list.err = &twitch.Error{Kind: twitch.Rede, Op: "categories", Err: errors.New("offline")}
+	m.list.err = &catalog.Error{Kind: catalog.Rede, Op: "categories", Err: errors.New("offline")}
 	plain = ansi.Strip(m.View())
 	if !strings.Contains(plain, "Network error") || !strings.Contains(plain, "Chat — #gaules") {
 		t.Fatalf("expected list network error alongside active chat panel:\n%s", plain)

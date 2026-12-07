@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/pedrosatin/ttv-tui/internal/platform"
 )
 
 // specChannel lê "login" como canal da Twitch e "kick/login" como da Kick.
@@ -23,7 +25,7 @@ func recentSpecs(st State) []string {
 	out := make([]string, len(st.Recents))
 	for i, ch := range st.Recents {
 		out[i] = ch.Login
-		if ch.CanonicalPlatform() != PlatformTwitch {
+		if ch.CanonicalPlatform() != platform.Twitch {
 			out[i] = ch.CanonicalPlatform() + "/" + ch.Login
 		}
 	}

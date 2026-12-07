@@ -122,20 +122,13 @@ func (b *chatBridge) mapGenLocked(l *chatLane, implGen uint64) (uint64, bool) {
 	}
 }
 
-func channelName(ch catalog.Channel) string {
-	if ch.Login != "" {
-		return ch.Login
-	}
-	return ch.StableID()
-}
-
 func (b *chatBridge) Join(ch catalog.Channel) tea.Cmd {
 	l := b.lane(ch)
 	b.mu.Lock()
 	b.selected = l
 	b.mu.Unlock()
 	join := b.joins.Add(1)
-	name := channelName(ch)
+	name := ch.RoomName()
 	plat := platform.Normalize(ch.Platform)
 	return func() tea.Msg {
 		b.joining.Lock()

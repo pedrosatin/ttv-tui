@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 func TestParseLine_Table(t *testing.T) {
@@ -202,7 +204,7 @@ func TestParseLine_Table(t *testing.T) {
 				if ev.Channel != "gaules" {
 					t.Fatalf("Channel=%q", ev.Channel)
 				}
-				if ev.MsgID != "resub" || ClassifyUserNotice(ev.MsgID) != UserNoticeResub {
+				if ev.MsgID != "resub" || catalog.ClassifyUserNotice(ev.MsgID) != catalog.UserNoticeResub {
 					t.Fatalf("MsgID=%q", ev.MsgID)
 				}
 				if ev.User != "coolsub" || ev.DisplayName != "CoolSub" {
@@ -243,8 +245,8 @@ func TestParseLine_Table(t *testing.T) {
 				if ev.Channel != "gaules" || ev.MsgID != "raid" {
 					t.Fatalf("Channel=%q MsgID=%q", ev.Channel, ev.MsgID)
 				}
-				if ClassifyUserNotice(ev.MsgID) != UserNoticeRaid {
-					t.Fatalf("raid classified as %q", ClassifyUserNotice(ev.MsgID))
+				if catalog.ClassifyUserNotice(ev.MsgID) != catalog.UserNoticeRaid {
+					t.Fatalf("raid classified as %q", catalog.ClassifyUserNotice(ev.MsgID))
 				}
 				if ev.User != "raider" || ev.DisplayName != "Raider" {
 					t.Fatalf("User=%q DisplayName=%q", ev.User, ev.DisplayName)
@@ -519,10 +521,10 @@ func TestParseLine_Table(t *testing.T) {
 			line:     ":tmi.twitch.tv ROOMSTATE #gaules",
 			wantKind: EventRoomState,
 			check: func(t *testing.T, ev Event) {
-				if want := (RoomState{FollowersOnly: -1}); ev.RoomState != want {
+				if want := (catalog.ChatRoomState{FollowersOnly: -1}); ev.RoomState != want {
 					t.Fatalf("RoomState = %+v, want %+v", ev.RoomState, want)
 				}
-				if ev.RoomDelta != (RoomStateDelta{}) {
+				if ev.RoomDelta != (catalog.ChatRoomStateDelta{}) {
 					t.Fatalf("RoomDelta = %+v, want empty", ev.RoomDelta)
 				}
 			},
@@ -693,14 +695,14 @@ func TestBuffer_LimitsAndGenerationIsolation(t *testing.T) {
 		maxLines = 200
 		maxBytes = 16 * 1024 // 16 KiB
 	)
-	buf := NewBuffer(maxLines, maxBytes)
+	buf := catalog.NewChatBuffer(maxLines, maxBytes)
 	buf.SetGeneration(1)
 
 	// Feed 5,000 messages in a tight loop and verify invariants on every insertion.
 	for i := 0; i < 5000; i++ {
-		msg := Message{
+		msg := catalog.ChatMessage{
 			Generation:  1,
-			Kind:        MessageChat,
+			Kind:        catalog.ChatMessageChat,
 			ID:          fmt.Sprintf("id-%d", i),
 			User:        "user",
 			DisplayName: "User",
@@ -728,9 +730,9 @@ func TestBuffer_LimitsAndGenerationIsolation(t *testing.T) {
 
 	// Oversized single message with multi-byte UTF-8 runes must truncate cleanly without invalid UTF-8.
 	hugeBody := strings.Repeat("🔥á", maxBytes)
-	if !buf.Append(Message{
+	if !buf.Append(catalog.ChatMessage{
 		Generation:  1,
-		Kind:        MessageChat,
+		Kind:        catalog.ChatMessageChat,
 		ID:          "huge",
 		DisplayName: "tester",
 		Body:        hugeBody,
@@ -750,18 +752,18 @@ func TestBuffer_LimitsAndGenerationIsolation(t *testing.T) {
 	if buf.Len() != 0 || buf.Bytes() != 0 {
 		t.Fatalf("expected empty buffer after SetGeneration(2), got Len=%d Bytes=%d", buf.Len(), buf.Bytes())
 	}
-	if buf.Append(Message{Generation: 1, Kind: MessageChat, DisplayName: "stale", Body: "do not show"}) {
+	if buf.Append(catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, DisplayName: "stale", Body: "do not show"}) {
 		t.Fatal("stale generation 1 message must be rejected when active generation is 2")
 	}
 	if buf.Len() != 0 {
 		t.Fatalf("Len() = %d after stale append, want 0", buf.Len())
 	}
-	if !buf.Append(Message{Generation: 2, Kind: MessageChat, ID: "m1", User: "bob", DisplayName: "Bob", Body: "current gen"}) {
+	if !buf.Append(catalog.ChatMessage{Generation: 2, Kind: catalog.ChatMessageChat, ID: "m1", User: "bob", DisplayName: "Bob", Body: "current gen"}) {
 		t.Fatal("generation 2 message should be accepted")
 	}
 
 	// CLEARCHAT for specific user marks only that user's messages.
-	buf.Append(Message{Generation: 2, Kind: MessageChat, ID: "m2", User: "alice", DisplayName: "Alice", Body: "stay"})
+	buf.Append(catalog.ChatMessage{Generation: 2, Kind: catalog.ChatMessageChat, ID: "m2", User: "alice", DisplayName: "Alice", Body: "stay"})
 	buf.ClearChat(2, "bob")
 	remaining := buf.Messages()
 	if len(remaining) != 2 || !remaining[0].Deleted || remaining[1].Deleted {
@@ -775,7 +777,7 @@ func TestBuffer_LimitsAndGenerationIsolation(t *testing.T) {
 	}
 
 	// CLEARMSG for an ID already outside the buffer is a no-op (does not panic).
-	buf.Append(Message{Generation: 2, Kind: MessageChat, ID: "keep", User: "carol", DisplayName: "Carol", Body: "hi"})
+	buf.Append(catalog.ChatMessage{Generation: 2, Kind: catalog.ChatMessageChat, ID: "keep", User: "carol", DisplayName: "Carol", Body: "hi"})
 	before := buf.Len()
 	buf.ClearMsg(2, "already-gone")
 	if buf.Len() != before {
@@ -784,9 +786,9 @@ func TestBuffer_LimitsAndGenerationIsolation(t *testing.T) {
 }
 
 func TestBuffer_ClearMsgMissingIDIsSafe(t *testing.T) {
-	buf := NewBuffer(10, 1024)
+	buf := catalog.NewChatBuffer(10, 1024)
 	buf.SetGeneration(1)
-	buf.Append(Message{Generation: 1, Kind: MessageChat, ID: "a", User: "u", DisplayName: "U", Body: "one"})
+	buf.Append(catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a", User: "u", DisplayName: "U", Body: "one"})
 	buf.ClearMsg(1, "missing-id")
 	msgs := buf.Messages()
 	if len(msgs) != 1 || msgs[0].ID != "a" {
@@ -1083,7 +1085,7 @@ func TestManager_ReconnectOnDisconnectAndServerReconnectAndCancelOnSwitch(t *tes
 	for {
 		select {
 		case ev := <-mgr.Events():
-			if ev.Generation == 1 && ev.State == StateReconnecting {
+			if ev.Generation == 1 && ev.State == catalog.ChatStateReconnecting {
 				reconnectEvents++
 				if reconnectEvents >= 2 {
 					goto switchChannel
@@ -1289,7 +1291,7 @@ func TestManager_SendRateLimitQueueAndExcessDiscardWithFakeIRC(t *testing.T) {
 	// - Msg 1 is sent immediately over the wire.
 	// - Msgs 2..20 are queued (19 pending, within the 20/30s budget).
 	for i := 1; i <= 20; i++ {
-		upd, err := mgr.Send(SendRequest{
+		upd, err := mgr.Send(catalog.ChatSendRequest{
 			Generation: gen,
 			Channel:    "gaules",
 			Nonce:      fmt.Sprintf("n-%d", i),
@@ -1298,13 +1300,13 @@ func TestManager_SendRateLimitQueueAndExcessDiscardWithFakeIRC(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Send #%d unexpected error: %v", i, err)
 		}
-		if upd.Status != DeliverySending {
-			t.Fatalf("Send #%d status = %q, want %q", i, upd.Status, DeliverySending)
+		if upd.Status != catalog.ChatDeliverySending {
+			t.Fatalf("Send #%d status = %q, want %q", i, upd.Status, catalog.ChatDeliverySending)
 		}
 	}
 
 	// 21st message within the 30s window exceeds 20/30s and must be discarded immediately with RejectRateLimited.
-	upd21, err21 := mgr.Send(SendRequest{
+	upd21, err21 := mgr.Send(catalog.ChatSendRequest{
 		Generation: gen,
 		Channel:    "gaules",
 		Nonce:      "n-21",
@@ -1313,7 +1315,7 @@ func TestManager_SendRateLimitQueueAndExcessDiscardWithFakeIRC(t *testing.T) {
 	if !errors.Is(err21, ErrRateLimited) {
 		t.Fatalf("Send #21 err = %v, want ErrRateLimited", err21)
 	}
-	if upd21.Status != DeliveryDiscarded || upd21.Reason != RejectRateLimited {
+	if upd21.Status != catalog.ChatDeliveryDiscarded || upd21.Reason != catalog.ChatRejectRateLimited {
 		t.Fatalf("Send #21 update = %+v, want discarded/rate_limit", upd21)
 	}
 
@@ -1413,13 +1415,13 @@ func TestManager_ChannelSwitchDiscardsPendingAndNeverSendsToNewChannel(t *testin
 	waitConnected(t, mgr, gen1)
 
 	// Send msg 1 (transmitted immediately to #gaules) and msg 2 & 3 (queued waiting for 1s rate limit).
-	if _, err := mgr.Send(SendRequest{Generation: gen1, Channel: "gaules", Nonce: "a1", Body: "hello gaules 1"}); err != nil {
+	if _, err := mgr.Send(catalog.ChatSendRequest{Generation: gen1, Channel: "gaules", Nonce: "a1", Body: "hello gaules 1"}); err != nil {
 		t.Fatalf("Send a1: %v", err)
 	}
-	if _, err := mgr.Send(SendRequest{Generation: gen1, Channel: "gaules", Nonce: "a2", Body: "queued for gaules 2"}); err != nil {
+	if _, err := mgr.Send(catalog.ChatSendRequest{Generation: gen1, Channel: "gaules", Nonce: "a2", Body: "queued for gaules 2"}); err != nil {
 		t.Fatalf("Send a2: %v", err)
 	}
-	if _, err := mgr.Send(SendRequest{Generation: gen1, Channel: "gaules", Nonce: "a3", Body: "queued for gaules 3"}); err != nil {
+	if _, err := mgr.Send(catalog.ChatSendRequest{Generation: gen1, Channel: "gaules", Nonce: "a3", Body: "queued for gaules 3"}); err != nil {
 		t.Fatalf("Send a3: %v", err)
 	}
 
@@ -1444,7 +1446,7 @@ func TestManager_ChannelSwitchDiscardsPendingAndNeverSendsToNewChannel(t *testin
 	waitConnected(t, mgr, gen2)
 
 	// Also attempt to send a late SendRequest still carrying gen1/#gaules after switching to #alanzoka.
-	staleUpd, staleErr := mgr.Send(SendRequest{
+	staleUpd, staleErr := mgr.Send(catalog.ChatSendRequest{
 		Generation: gen1,
 		Channel:    "gaules",
 		Nonce:      "a4-stale",
@@ -1453,13 +1455,13 @@ func TestManager_ChannelSwitchDiscardsPendingAndNeverSendsToNewChannel(t *testin
 	if !errors.Is(staleErr, ErrChannelSwitched) {
 		t.Fatalf("stale Send err = %v, want ErrChannelSwitched", staleErr)
 	}
-	if staleUpd.Status != DeliveryDiscarded || staleUpd.Reason != RejectChannelSwitched {
+	if staleUpd.Status != catalog.ChatDeliveryDiscarded || staleUpd.Reason != catalog.ChatRejectChannelSwitched {
 		t.Fatalf("stale Send upd = %+v, want discarded/channel_switched", staleUpd)
 	}
 
 	// Advance clock by 5 seconds and send a valid message on #alanzoka (gen2).
 	clk.Advance(5 * time.Second)
-	if _, err := mgr.Send(SendRequest{Generation: gen2, Channel: "alanzoka", Nonce: "b1", Body: "oi alanzoka"}); err != nil {
+	if _, err := mgr.Send(catalog.ChatSendRequest{Generation: gen2, Channel: "alanzoka", Nonce: "b1", Body: "oi alanzoka"}); err != nil {
 		t.Fatalf("Send b1: %v", err)
 	}
 
@@ -1529,55 +1531,55 @@ func TestManager_ConfirmAndNoticeRejectReasons(t *testing.T) {
 	waitConnected(t, mgr, gen)
 
 	// 1. Send message and confirm via USERSTATE echo with client-nonce.
-	if _, err := mgr.Send(SendRequest{Generation: gen, Channel: "gaules", Nonce: "nonce-ok", Body: "vai brasil"}); err != nil {
+	if _, err := mgr.Send(catalog.ChatSendRequest{Generation: gen, Channel: "gaules", Nonce: "nonce-ok", Body: "vai brasil"}); err != nil {
 		t.Fatalf("Send 1: %v", err)
 	}
 	<-clientLines
 	_, _ = io.WriteString(serverConn, "@client-nonce=nonce-ok;color=#00FF00;display-name=PedroSatin :tmi.twitch.tv USERSTATE #gaules\r\n")
 
 	upd := waitSendUpdate(t, mgr, "nonce-ok")
-	if upd.Status != DeliveryConfirmed {
-		t.Fatalf("nonce-ok status = %q, want %q", upd.Status, DeliveryConfirmed)
+	if upd.Status != catalog.ChatDeliveryConfirmed {
+		t.Fatalf("nonce-ok status = %q, want %q", upd.Status, catalog.ChatDeliveryConfirmed)
 	}
 
 	// 2. Test rejection NOTICE reasons: slow mode, followers-only, subscribers-only, invalid login.
 	rejectCases := []struct {
 		nonce      string
 		noticeLine string
-		wantReason RejectReason
+		wantReason catalog.ChatRejectReason
 	}{
 		{
 			nonce:      "nonce-slow",
 			noticeLine: "@msg-id=msg_slowmode :tmi.twitch.tv NOTICE #gaules :This room is in slow mode and you are sending messages too quickly.\r\n",
-			wantReason: RejectSlowMode,
+			wantReason: catalog.ChatRejectSlowMode,
 		},
 		{
 			nonce:      "nonce-follow",
 			noticeLine: "@msg-id=msg_followersonly :tmi.twitch.tv NOTICE #gaules :This room is in 10 minutes followers-only mode.\r\n",
-			wantReason: RejectFollowersOnly,
+			wantReason: catalog.ChatRejectFollowersOnly,
 		},
 		{
 			nonce:      "nonce-subs",
 			noticeLine: "@msg-id=msg_subsonly :tmi.twitch.tv NOTICE #gaules :This room is in subscribers-only mode.\r\n",
-			wantReason: RejectSubsOnly,
+			wantReason: catalog.ChatRejectSubsOnly,
 		},
 		{
 			nonce:      "nonce-auth",
 			noticeLine: ":tmi.twitch.tv NOTICE * :Login authentication failed\r\n",
-			wantReason: RejectUnauthenticated,
+			wantReason: catalog.ChatRejectUnauthenticated,
 		},
 	}
 
 	for _, tc := range rejectCases {
 		clk.Advance(2 * time.Second)
-		if _, err := mgr.Send(SendRequest{Generation: gen, Channel: "gaules", Nonce: tc.nonce, Body: "try " + tc.nonce}); err != nil {
+		if _, err := mgr.Send(catalog.ChatSendRequest{Generation: gen, Channel: "gaules", Nonce: tc.nonce, Body: "try " + tc.nonce}); err != nil {
 			t.Fatalf("Send(%s): %v", tc.nonce, err)
 		}
 		<-clientLines
 		_, _ = io.WriteString(serverConn, tc.noticeLine)
 
 		got := waitSendUpdate(t, mgr, tc.nonce)
-		if got.Status != DeliveryRejected || got.Reason != tc.wantReason {
+		if got.Status != catalog.ChatDeliveryRejected || got.Reason != tc.wantReason {
 			t.Fatalf("case %s: got status=%q reason=%q, want rejected/%q", tc.nonce, got.Status, got.Reason, tc.wantReason)
 		}
 	}
@@ -1590,16 +1592,16 @@ func TestManager_SendWithoutTokenAndEmptyMessageBlocked(t *testing.T) {
 	defer mgr.Close()
 
 	// Empty message is rejected with ErrEmptyMessage.
-	if _, err := mgr.Send(SendRequest{Body: "   \t\n  "}); !errors.Is(err, ErrEmptyMessage) {
+	if _, err := mgr.Send(catalog.ChatSendRequest{Body: "   \t\n  "}); !errors.Is(err, ErrEmptyMessage) {
 		t.Fatalf("empty Send err = %v, want ErrEmptyMessage", err)
 	}
 
 	// Non-empty message without token is rejected with ErrNoToken and RejectUnauthenticated.
-	upd, err := mgr.Send(SendRequest{Body: "hello"})
+	upd, err := mgr.Send(catalog.ChatSendRequest{Body: "hello"})
 	if !errors.Is(err, ErrNoToken) {
 		t.Fatalf("no-token Send err = %v, want ErrNoToken", err)
 	}
-	if upd.Status != DeliveryRejected || upd.Reason != RejectUnauthenticated {
+	if upd.Status != catalog.ChatDeliveryRejected || upd.Reason != catalog.ChatRejectUnauthenticated {
 		t.Fatalf("no-token Send upd = %+v, want rejected/unauthenticated", upd)
 	}
 }
@@ -1610,7 +1612,7 @@ func waitConnected(t *testing.T, mgr *Manager, gen uint64) {
 	for {
 		select {
 		case ev := <-mgr.Events():
-			if ev.Generation == gen && ev.State == StateConnected {
+			if ev.Generation == gen && ev.State == catalog.ChatStateConnected {
 				return
 			}
 		case <-deadline:
@@ -1619,7 +1621,7 @@ func waitConnected(t *testing.T, mgr *Manager, gen uint64) {
 	}
 }
 
-func waitSendUpdate(t *testing.T, mgr *Manager, nonce string) SendStatusUpdate {
+func waitSendUpdate(t *testing.T, mgr *Manager, nonce string) catalog.ChatSendStatusUpdate {
 	t.Helper()
 	deadline := time.After(2 * time.Second)
 	for {
@@ -1680,7 +1682,7 @@ func TestManager_RoomStateInitialAndIncrementalMerge(t *testing.T) {
 	// 1. Initial ROOMSTATE on join sets slow=30, followers-only=10, subs-only=1.
 	_, _ = io.WriteString(serverConn, "@emote-only=0;followers-only=10;r9k=0;slow=30;subs-only=1 :tmi.twitch.tv ROOMSTATE #gaules\r\n")
 
-	var rs1 RoomState
+	var rs1 catalog.ChatRoomState
 	deadline := time.After(2 * time.Second)
 	for {
 		select {
@@ -1701,7 +1703,7 @@ gotRS1:
 	// 2. Partial ROOMSTATE update (@slow=0) updates Slow while preserving FollowersOnly=10 and SubsOnly=true.
 	_, _ = io.WriteString(serverConn, "@slow=0 :tmi.twitch.tv ROOMSTATE #gaules\r\n")
 
-	var rs2 RoomState
+	var rs2 catalog.ChatRoomState
 	deadline = time.After(2 * time.Second)
 	for {
 		select {
@@ -1755,7 +1757,7 @@ func TestManager_UserNoticeResubWithAndWithoutText(t *testing.T) {
 	_, _ = io.WriteString(serverConn, "@display-name=Raider;login=raider;msg-id=raid;system-msg=raiders! :tmi.twitch.tv USERNOTICE #gaules\r\n")
 	_, _ = io.WriteString(serverConn, "@color=#ABCDEF;display-name=Bob;id=chat-2 :bob!bob@bob.tmi.twitch.tv PRIVMSG #gaules :after\r\n")
 
-	var got []Message
+	var got []catalog.ChatMessage
 	deadline := time.After(3 * time.Second)
 	for len(got) < 5 {
 		select {
@@ -1772,24 +1774,24 @@ func TestManager_UserNoticeResubWithAndWithoutText(t *testing.T) {
 	if len(got) != 5 {
 		t.Fatalf("got %d messages, want 5 (2 chat + 2 resub + raid): %+v", len(got), got)
 	}
-	if got[0].Kind != MessageChat || got[0].Body != "hello" {
+	if got[0].Kind != catalog.ChatMessageChat || got[0].Body != "hello" {
 		t.Fatalf("msg0 = %+v", got[0])
 	}
-	if got[1].Kind != MessageSystem || got[1].MsgID != "resub" || got[1].Body != "Great stream!" || got[1].Months != 15 || got[1].DisplayName != "CoolSub" {
+	if got[1].Kind != catalog.ChatMessageSystem || got[1].MsgID != "resub" || got[1].Body != "Great stream!" || got[1].Months != 15 || got[1].DisplayName != "CoolSub" {
 		t.Fatalf("resub with text = %+v", got[1])
 	}
-	if got[2].Kind != MessageSystem || got[2].MsgID != "resub" || got[2].Body != "" || got[2].Months != 6 || got[2].User != "tww2" {
+	if got[2].Kind != catalog.ChatMessageSystem || got[2].MsgID != "resub" || got[2].Body != "" || got[2].Months != 6 || got[2].User != "tww2" {
 		t.Fatalf("resub without text = %+v", got[2])
 	}
-	if got[3].Kind != MessageSystem || got[3].MsgID != "raid" || got[3].SystemMsg != "raiders!" {
+	if got[3].Kind != catalog.ChatMessageSystem || got[3].MsgID != "raid" || got[3].SystemMsg != "raiders!" {
 		t.Fatalf("raid = %+v", got[3])
 	}
-	if got[4].Kind != MessageChat || got[4].Body != "after" {
+	if got[4].Kind != catalog.ChatMessageChat || got[4].Body != "after" {
 		t.Fatalf("msg4 = %+v", got[4])
 	}
 
 	// Buffer accounting: system lines count once each, same as chat lines.
-	buf := NewBuffer(DefaultMaxLines, DefaultMaxBytes)
+	buf := catalog.NewChatBuffer(catalog.DefaultChatMaxLines, catalog.DefaultChatMaxBytes)
 	buf.SetGeneration(gen)
 	for _, m := range got {
 		if !buf.Append(m) {

@@ -10,7 +10,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
-	"github.com/pedrosatin/ttv-tui/internal/twitch"
 )
 
 type fakeSource struct {
@@ -316,8 +315,8 @@ func TestErrorStateDisplaysActionableMessageAndRetryRecovers(t *testing.T) {
 		categoriesFn: func(ctx context.Context, page catalog.PageRequest) (catalog.Page[catalog.Category], error) {
 			calls++
 			if calls == 1 {
-				return catalog.Page[catalog.Category]{}, &twitch.Error{
-					Kind:       twitch.Servidor,
+				return catalog.Page[catalog.Category]{}, &catalog.Error{
+					Kind:       catalog.Servidor,
 					Op:         "categories",
 					StatusCode: 503,
 					Err:        errors.New("service unavailable"),
@@ -700,8 +699,8 @@ func TestEmptyAndErrorStatesInChannelsAndSearch(t *testing.T) {
 		channelsFn: func(ctx context.Context, categoryID string, page catalog.PageRequest) (catalog.Page[catalog.Channel], error) {
 			channelAttempts++
 			if channelAttempts == 1 {
-				return catalog.Page[catalog.Channel]{}, &twitch.Error{
-					Kind: twitch.Rede,
+				return catalog.Page[catalog.Channel]{}, &catalog.Error{
+					Kind: catalog.Rede,
 					Op:   "channels",
 					Err:  errors.New("connection reset"),
 				}

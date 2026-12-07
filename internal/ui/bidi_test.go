@@ -5,10 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pedrosatin/ttv-tui/internal/catalog"
-
 	"github.com/charmbracelet/x/ansi"
-	"github.com/pedrosatin/ttv-tui/internal/chat"
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
@@ -27,7 +25,7 @@ func TestChatRemoveInvisiveisDeTerceiros(t *testing.T) {
 		t.Run(fmt.Sprintf("U+%04X", r), func(t *testing.T) {
 			m := scrollFixture(t, i18n.LangPTBR, 0)
 			texto := "an" + string(r) + "tes"
-			msg := catalog.ChatMessage{Kind: chat.MessageChat, DisplayName: texto, Body: texto}
+			msg := ChatMessage{Kind: catalog.ChatMessageChat, DisplayName: texto, Body: texto}
 			for _, fallback := range []bool{false, true} {
 				copia := msg
 				if fallback {
@@ -56,7 +54,7 @@ func TestChatPreservaArabeEHebraico(t *testing.T) {
 	for _, texto := range []string{"مرحبا بالعالم", "שלום עולם"} {
 		t.Run(texto, func(t *testing.T) {
 			m := scrollFixture(t, i18n.LangPTBR, 0)
-			msg := catalog.ChatMessage{Kind: chat.MessageChat, DisplayName: texto, Body: texto}
+			msg := ChatMessage{Kind: catalog.ChatMessageChat, DisplayName: texto, Body: texto}
 			lead, content := m.formatChatMessageParts(msg, false)
 			if got := ansi.Strip(lead + content); !strings.Contains(got, texto+": "+texto) {
 				t.Errorf("tela = %q", got)

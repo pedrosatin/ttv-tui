@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
 
 // Pause the event after its closed check, at the final send select.
@@ -49,7 +51,7 @@ func TestStopCloseWithEventInTransit(t *testing.T) {
 	go func() {
 		defer close(mgr.done)
 		defer func() { emitted <- recover() }()
-		mgr.emit(ctx, SessionEvent{})
+		mgr.emit(ctx, catalog.ChatEvent{})
 	}()
 	<-ctx.entered
 	stopped := make(chan struct{})
@@ -87,7 +89,7 @@ func TestSendRefusalDuringClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitConnected(t, mgr, gen)
-	if _, err := mgr.Send(SendRequest{Generation: gen + 1, Channel: "test", Body: "refused"}); !errors.Is(err, ErrChannelSwitched) {
+	if _, err := mgr.Send(catalog.ChatSendRequest{Generation: gen + 1, Channel: "test", Body: "refused"}); !errors.Is(err, ErrChannelSwitched) {
 		t.Fatalf("send before close: %v", err)
 	}
 	closeEntered := make(chan struct{})
@@ -107,7 +109,7 @@ func TestSendRefusalDuringClose(t *testing.T) {
 		defer workers.Done()
 		<-start
 		for range 100 {
-			_, err := mgr.Send(SendRequest{Generation: gen + 1, Channel: "test", Body: "refused"})
+			_, err := mgr.Send(catalog.ChatSendRequest{Generation: gen + 1, Channel: "test", Body: "refused"})
 			if !errors.Is(err, ErrChannelSwitched) && !errors.Is(err, ErrSessionClosed) {
 				t.Errorf("send refusal: %v", err)
 			}
@@ -117,12 +119,12 @@ func TestSendRefusalDuringClose(t *testing.T) {
 	go func() { defer workers.Done(); <-start; mgr.Close() }()
 	close(start)
 	<-closeEntered
-	if _, err := mgr.Send(SendRequest{Body: "during close"}); !errors.Is(err, ErrSessionClosed) {
+	if _, err := mgr.Send(catalog.ChatSendRequest{Body: "during close"}); !errors.Is(err, ErrSessionClosed) {
 		t.Errorf("send during close: %v", err)
 	}
 	close(releaseClose)
 	workers.Wait()
-	if _, err := mgr.Send(SendRequest{Body: "after close"}); !errors.Is(err, ErrSessionClosed) {
+	if _, err := mgr.Send(catalog.ChatSendRequest{Body: "after close"}); !errors.Is(err, ErrSessionClosed) {
 		t.Fatalf("send after close: %v", err)
 	}
 	deadline := time.After(time.Second)

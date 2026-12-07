@@ -12,7 +12,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
-	"github.com/pedrosatin/ttv-tui/internal/twitch"
 )
 
 var keyR = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}}
@@ -73,7 +72,7 @@ func TestRetryPlayerAheadOfListError(t *testing.T) {
 	for _, lang := range []string{i18n.LangEN, i18n.LangPTBR} {
 		t.Run(lang, func(t *testing.T) {
 			m, pb := playerErrorModel(t, lang)
-			m.list.err = &twitch.Error{Kind: twitch.Servidor, Op: "channels", Err: errors.New("server down")}
+			m.list.err = &catalog.Error{Kind: catalog.Servidor, Op: "channels", Err: errors.New("server down")}
 			if bar := ansi.Strip(m.StatusBar()); strings.Contains(bar, m.listErrorAction()) {
 				t.Fatalf("status bar shows the list error under a player error: %q", bar)
 			}
@@ -103,7 +102,7 @@ func TestRetryListWhenOnlyListHasError(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			m, _, _ := setupTwoPanelModel(t)
 			m.catalog = mustCatalog(t, lang)
-			m.list.err = &twitch.Error{Kind: twitch.Rede, Op: "channels", Err: errors.New("network down")}
+			m.list.err = &catalog.Error{Kind: catalog.Rede, Op: "channels", Err: errors.New("network down")}
 			if bar := ansi.Strip(m.StatusBar()); !strings.Contains(bar, m.listErrorAction()) {
 				t.Fatalf("status bar = %q, want the list error %q", bar, m.listErrorAction())
 			}
