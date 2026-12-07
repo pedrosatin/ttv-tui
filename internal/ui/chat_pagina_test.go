@@ -14,7 +14,7 @@ import (
 // mensagemPaginada é a mensagem i do percurso: a%02d abre o texto e z%02d o
 // fecha, para o teste saber se ela apareceu inteira. Uma em três ocupa uma
 // linha; as outras quebram em várias, com texto comprido ou com emoji.
-func mensagemPaginada(gen uint64, i int) ChatMessage {
+func mensagemPaginada(gen uint64, i int) catalog.ChatMessage {
 	var meio string
 	switch i % 3 {
 	case 1:
@@ -22,7 +22,7 @@ func mensagemPaginada(gen uint64, i int) ChatMessage {
 	case 2:
 		meio = " " + strings.TrimSpace(strings.Repeat("🎉 ", 10))
 	}
-	return ChatMessage{
+	return catalog.ChatMessage{
 		Generation: gen, Kind: catalog.ChatMessageChat, ID: fmt.Sprintf("p%d", i),
 		User: "fulano", DisplayName: "Fulano", Body: fmt.Sprintf("a%02d%s z%02d", i, meio, i),
 	}
@@ -31,7 +31,7 @@ func mensagemPaginada(gen uint64, i int) ChatMessage {
 // chegam entrega as mensagens de first até first+n-1 ao chat aberto.
 func chegam(t *testing.T, m Model, first, n int) Model {
 	t.Helper()
-	msgs := make([]ChatMessage, 0, n)
+	msgs := make([]catalog.ChatMessage, 0, n)
 	for i := first; i < first+n; i++ {
 		msgs = append(msgs, mensagemPaginada(m.chat.panel.gen, i))
 	}
@@ -42,7 +42,7 @@ func chegam(t *testing.T, m Model, first, n int) Model {
 // cabeçalho passa a ocupar duas linhas.
 func cabecalhoQuebrado(t *testing.T, m Model) Model {
 	t.Helper()
-	return feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: ChatStateReconnecting, ErrText: "conexão perdida com o servidor"})
+	return feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: catalog.ChatStateReconnecting, ErrText: "conexão perdida com o servidor"})
 }
 
 // mensagensVistas devolve os números das mensagens que aparecem na tela. Conta
@@ -116,8 +116,8 @@ func variantesPaginacao(n int) []variantePaginacao {
 		return func(t *testing.T, width, height int) Model {
 			m, _ := hostedScenarioClassic(t, width, height)
 			m = play(t, m, "ctrl+f gaules enter enter ctrl+o")
-			m = feed(t, m, PlayerStatusMsg{Generation: 1, State: PlayerStatePlaying, Login: "gaules", Volume: 100})
-			m = feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: ChatStateConnected})
+			m = feed(t, m, PlayerStatusMsg{Generation: 1, State: catalog.PlayerStatePlaying, Login: "gaules", Volume: 100})
+			m = feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: catalog.ChatStateConnected})
 			m = chegam(t, m, 0, n)
 			for range descidas {
 				m = play(t, m, "alt+down")
@@ -182,7 +182,7 @@ func TestChatPaginaTemAsLinhasDesenhadas(t *testing.T) {
 							m = play(t, m, "alt+down")
 						}
 					}
-					m = feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: ChatStateConnected})
+					m = feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, State: catalog.ChatStateConnected})
 					m = withMessages(t, m, 200)
 					m = play(t, m, "tab")
 					if e.pausa {
@@ -205,9 +205,9 @@ func TestChatPaginaTemAsLinhasDesenhadas(t *testing.T) {
 // normal de chegada.
 func withMessagesAppend(t *testing.T, m Model, n int) Model {
 	t.Helper()
-	msgs := make([]ChatMessage, 0, n)
+	msgs := make([]catalog.ChatMessage, 0, n)
 	for i := range n {
-		msgs = append(msgs, ChatMessage{Generation: m.chat.panel.gen, Kind: catalog.ChatMessageChat, ID: fmt.Sprintf("n%d", i), User: "u", DisplayName: "User", Body: fmt.Sprintf("nova %d", i)})
+		msgs = append(msgs, catalog.ChatMessage{Generation: m.chat.panel.gen, Kind: catalog.ChatMessageChat, ID: fmt.Sprintf("n%d", i), User: "u", DisplayName: "User", Body: fmt.Sprintf("nova %d", i)})
 	}
 	return feed(t, m, ChatEventMsg{Generation: m.chat.panel.gen, Channel: m.chat.panel.channel, Messages: msgs})
 }

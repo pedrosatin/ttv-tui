@@ -342,10 +342,10 @@ func chatLines(t *testing.T, m Model, lines ...[2]string) Model {
 	t.Helper()
 	gen := m.chat.panel.gen
 	channel := m.chat.panel.channel
-	m = feed(t, m, ChatEventMsg{Generation: gen, Channel: channel, State: ChatStateConnected})
-	msgs := make([]ChatMessage, 0, len(lines))
+	m = feed(t, m, ChatEventMsg{Generation: gen, Channel: channel, State: catalog.ChatStateConnected})
+	msgs := make([]catalog.ChatMessage, 0, len(lines))
 	for i, l := range lines {
-		msgs = append(msgs, ChatMessage{
+		msgs = append(msgs, catalog.ChatMessage{
 			Generation: gen, Kind: catalog.ChatMessageChat, ID: fmt.Sprintf("m%d", i),
 			User: strings.ToLower(l[0]), DisplayName: l[0], Body: l[1],
 		})

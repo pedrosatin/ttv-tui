@@ -28,7 +28,7 @@ func rcLive(t *testing.T, lang string, fc *fakeChat, n int) (Model, *i18n.Catalo
 		m = rcSend(t, m, cmd())
 	}
 	m = rcSend(t, m, tea.WindowSizeMsg{Width: 120, Height: 30})
-	m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: ChatStateConnected})
+	m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: catalog.ChatStateConnected})
 	m.layout.focus = FocusChat
 	return rcDeliver(t, m, 1, 0, n), cat
 }
@@ -40,10 +40,10 @@ func rcSend(t *testing.T, m Model, msg tea.Msg) Model {
 }
 
 // rcBatch builds messages [from, to) as the session of generation gen emits them.
-func rcBatch(gen uint64, from, to int) []ChatMessage {
-	out := make([]ChatMessage, 0, to-from)
+func rcBatch(gen uint64, from, to int) []catalog.ChatMessage {
+	out := make([]catalog.ChatMessage, 0, to-from)
 	for i := from; i < to; i++ {
-		out = append(out, ChatMessage{
+		out = append(out, catalog.ChatMessage{
 			Generation:  gen,
 			Kind:        catalog.ChatMessageChat,
 			ID:          fmt.Sprintf("id-%d", i),
@@ -57,7 +57,7 @@ func rcBatch(gen uint64, from, to int) []ChatMessage {
 
 func rcDeliver(t *testing.T, m Model, gen uint64, from, to int) Model {
 	t.Helper()
-	return rcSend(t, m, ChatEventMsg{Generation: gen, Channel: "gaules", State: ChatStateConnected, Messages: rcBatch(gen, from, to)})
+	return rcSend(t, m, ChatEventMsg{Generation: gen, Channel: "gaules", State: catalog.ChatStateConnected, Messages: rcBatch(gen, from, to)})
 }
 
 // rcCtrlT presses Ctrl+T and delivers the bridge's reply, as the runtime does.
@@ -73,7 +73,7 @@ func rcCtrlT(t *testing.T, m Model) Model {
 
 func rcConnected(t *testing.T, m Model, gen uint64) Model {
 	t.Helper()
-	return rcSend(t, m, ChatEventMsg{Generation: gen, Channel: "gaules", State: ChatStateConnected})
+	return rcSend(t, m, ChatEventMsg{Generation: gen, Channel: "gaules", State: catalog.ChatStateConnected})
 }
 
 func rcGapLines(m Model, cat *i18n.Catalog) int {
@@ -197,7 +197,7 @@ func TestAutoReconnect_KeepsHistoryAndMarksTheGap(t *testing.T) {
 
 	// Two failed attempts before the session comes back, same generation.
 	for range 2 {
-		m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: ChatStateReconnecting, ErrText: "read: EOF"})
+		m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: catalog.ChatStateReconnecting, ErrText: "read: EOF"})
 	}
 	rcAssertHistory(t, m, 50)
 	if got := rcGapLines(m, cat); got != 0 {
@@ -221,7 +221,7 @@ func TestAutoReconnect_KeepsHistoryAndMarksTheGap(t *testing.T) {
 func TestReconnect_EmptyChatGetsNoGapLine(t *testing.T) {
 	m, cat := rcLive(t, i18n.LangEN, &fakeChat{hasToken: true, username: "tester"}, 0)
 
-	m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: ChatStateReconnecting})
+	m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: catalog.ChatStateReconnecting})
 	m = rcConnected(t, m, 1)
 	m = rcCtrlT(t, m)
 	m = rcConnected(t, m, 2)
@@ -243,7 +243,7 @@ func TestCtrlT_KeepsTheDraft(t *testing.T) {
 
 	m = rcCtrlT(t, m)
 	m = rcConnected(t, m, 2)
-	m = rcSend(t, m, ChatEventMsg{Generation: 2, Channel: "gaules", State: ChatStateReconnecting})
+	m = rcSend(t, m, ChatEventMsg{Generation: 2, Channel: "gaules", State: catalog.ChatStateReconnecting})
 	m = rcConnected(t, m, 2)
 
 	if m.ComposeDraft() != "rascunho" {
@@ -261,14 +261,14 @@ func TestReconnect_ServerResendDoesNotDuplicate(t *testing.T) {
 			return rcConnected(t, rcCtrlT(t, m), 2), 2
 		},
 		"automatic": func(t *testing.T, m Model) (Model, uint64) {
-			m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: ChatStateReconnecting})
+			m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: catalog.ChatStateReconnecting})
 			return rcConnected(t, m, 1), 1
 		},
 	}
 	for name, fn := range reconnect {
 		t.Run(name, func(t *testing.T) {
 			m, cat := rcLive(t, i18n.LangEN, &fakeChat{hasToken: true, username: "tester"}, 50)
-			m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: ChatStateConnected, ClearMsgID: "id-7"})
+			m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: catalog.ChatStateConnected, ClearMsgID: "id-7"})
 
 			m, gen := fn(t, m)
 			// The replay overlaps the history and brings one message that is new.
@@ -332,7 +332,7 @@ type failingReconnect struct{ *fakeChat }
 
 func (failingReconnect) Reconnect() tea.Cmd {
 	return func() tea.Msg {
-		return ChatEventMsg{State: ChatStateError, ErrText: "chat: no active channel to reconnect", FromJoin: true}
+		return ChatEventMsg{State: catalog.ChatStateError, ErrText: "chat: no active channel to reconnect", FromJoin: true}
 	}
 }
 
@@ -350,7 +350,7 @@ func TestCtrlT_FailureKeepsHistoryAndSession(t *testing.T) {
 	m = rcCtrlT(t, m)
 
 	rcAssertHistory(t, m, 50)
-	if m.ChatState() != ChatStateError {
+	if m.ChatState() != catalog.ChatStateError {
 		t.Fatalf("ChatState = %q, want the error shown", m.ChatState())
 	}
 	if m.ChatGeneration() != 1 {
@@ -390,7 +390,7 @@ func TestChannelSwitch_StillClearsHistory(t *testing.T) {
 	updated, cmd := m.Update(ChannelSelectedMsg{Channel: catalog.Channel{ID: "2", Login: "alanzoka"}})
 	m = updated.(Model)
 	m = rcSend(t, m, cmd())
-	m = rcSend(t, m, ChatEventMsg{Generation: 2, Channel: "alanzoka", State: ChatStateConnected})
+	m = rcSend(t, m, ChatEventMsg{Generation: 2, Channel: "alanzoka", State: catalog.ChatStateConnected})
 
 	if got := m.ChatMessages(); len(got) != 0 {
 		t.Fatalf("history of #gaules leaked into #alanzoka: %+v", got)
@@ -404,14 +404,14 @@ func TestChannelSwitch_StillClearsHistory(t *testing.T) {
 func TestChannelSwitch_DropsThePendingGapLine(t *testing.T) {
 	fc := &fakeChat{hasToken: true, username: "tester"}
 	m, cat := rcLive(t, i18n.LangEN, fc, 50)
-	m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: ChatStateReconnecting})
+	m = rcSend(t, m, ChatEventMsg{Generation: 1, Channel: "gaules", State: catalog.ChatStateReconnecting})
 
 	updated, cmd := m.Update(ChannelSelectedMsg{Channel: catalog.Channel{ID: "2", Login: "alanzoka"}})
 	m = updated.(Model)
 	m = rcSend(t, m, cmd())
 	m = rcSend(t, m, ChatEventMsg{
-		Generation: 2, Channel: "alanzoka", State: ChatStateConnected,
-		Messages: []ChatMessage{{Generation: 2, Kind: catalog.ChatMessageChat, ID: "a1", DisplayName: "Fan", Body: "oi"}},
+		Generation: 2, Channel: "alanzoka", State: catalog.ChatStateConnected,
+		Messages: []catalog.ChatMessage{{Generation: 2, Kind: catalog.ChatMessageChat, ID: "a1", DisplayName: "Fan", Body: "oi"}},
 	})
 
 	if got := rcGapLines(m, cat); got != 0 {
@@ -460,8 +460,8 @@ func TestCtrlT_PendingMessageIsNotBlamedOnAChannelChange(t *testing.T) {
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlT})
 	m = updated.(Model)
 	m = rcSend(t, m, ChatEventMsg{
-		Generation: 2, Channel: "gaules", State: ChatStateConnecting,
-		SendUpdates: []ChatSendStatusUpdate{{
+		Generation: 2, Channel: "gaules", State: catalog.ChatStateConnecting,
+		SendUpdates: []catalog.ChatSendStatusUpdate{{
 			Generation: 2, Channel: "gaules", Nonce: nonce, Body: "oi",
 			Status: catalog.ChatDeliveryDiscarded, Reason: catalog.ChatRejectReconnected,
 		}},

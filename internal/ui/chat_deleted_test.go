@@ -13,8 +13,8 @@ import (
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
 )
 
-func offense(id, body string) ChatMessage {
-	return ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: id, User: "xingador", DisplayName: "Xingador", Body: body}
+func offense(id, body string) catalog.ChatMessage {
+	return catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: id, User: "xingador", DisplayName: "Xingador", Body: body}
 }
 
 func moderate(t *testing.T, m Model, ev ChatEventMsg) Model {
@@ -28,7 +28,7 @@ func timeoutEvent(user string, secs int) ChatEventMsg {
 	return ChatEventMsg{ClearChat: true, ClearUser: user, BanDuration: &secs}
 }
 
-func rowOf(m Model, msg ChatMessage) string {
+func rowOf(m Model, msg catalog.ChatMessage) string {
 	lead, text := m.formatChatMessageParts(msg, false)
 	return ansi.Strip(lead + text)
 }
@@ -87,7 +87,7 @@ func TestDeletedMessage_MarkerFollowsTheLanguage(t *testing.T) {
 func TestDeletedMessage_PurgeMarksEveryMessageOfTheTarget(t *testing.T) {
 	m := deliver(t, joinChatFixture(t, i18n.LangPTBR),
 		offense("x1", "primeira"),
-		ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a1", User: "alice", DisplayName: "Alice", Body: "oi"},
+		catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a1", User: "alice", DisplayName: "Alice", Body: "oi"},
 		offense("x2", "segunda"),
 		offense("x3", "terceira"),
 	)
@@ -182,15 +182,15 @@ func TestDeletedMessage_MarkerOnEveryRowShape(t *testing.T) {
 
 	cases := []struct {
 		name string
-		msg  ChatMessage
+		msg  catalog.ChatMessage
 		want string
 	}{
 		{"action", action, "  * [apagada] Xingador texto"},
 		{"highlighted", highlighted, "★ [apagada] [destaque] Xingador: texto"},
 		{"mention", mention, "★ [apagada] [menção] Xingador: ei @eu texto"},
 		{"rejected self", self, "  [apagada] Xingador: texto"},
-		{"resub line", ChatMessage{Generation: 1, Kind: catalog.ChatMessageSystem, ID: "x1", User: "xingador", MsgID: "resub", Body: "Xingador resubscribed — texto"}, "  [apagada] [sistema] Xingador resubscribed — texto"},
-		{"raid line", ChatMessage{Generation: 1, Kind: catalog.ChatMessageSystem, ID: "x1", User: "xingador", MsgID: "raid", Body: "10 raiders"}, "★ [apagada] [raid] 10 raiders"},
+		{"resub line", catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageSystem, ID: "x1", User: "xingador", MsgID: "resub", Body: "Xingador resubscribed — texto"}, "  [apagada] [sistema] Xingador resubscribed — texto"},
+		{"raid line", catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageSystem, ID: "x1", User: "xingador", MsgID: "raid", Body: "10 raiders"}, "★ [apagada] [raid] 10 raiders"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -250,9 +250,9 @@ func TestDeletedMessage_FullClearEmptiesAndLeavesOneLine(t *testing.T) {
 func TestDeletedMessage_PurgeKeepsTheScrollAnchor(t *testing.T) {
 	m := deliver(t, joinChatFixture(t, i18n.LangEN),
 		offense("x1", "um"),
-		ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a1", User: "alice", DisplayName: "Alice", Body: "dois"},
+		catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a1", User: "alice", DisplayName: "Alice", Body: "dois"},
 		offense("x2", "tres"),
-		ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a2", User: "alice", DisplayName: "Alice", Body: "quatro"},
+		catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: "a2", User: "alice", DisplayName: "Alice", Body: "quatro"},
 	)
 	m.layout.focus = FocusChat
 	for range 2 {
@@ -284,7 +284,7 @@ func TestDeletedMessage_LeavesTheBufferAtItsLimit(t *testing.T) {
 
 	limit := m.chat.panel.buf.MaxLines()
 	for i := range limit {
-		m = deliver(t, m, ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: fmt.Sprint("n", i), User: "alice", DisplayName: "Alice", Body: "hi"})
+		m = deliver(t, m, catalog.ChatMessage{Generation: 1, Kind: catalog.ChatMessageChat, ID: fmt.Sprint("n", i), User: "alice", DisplayName: "Alice", Body: "hi"})
 	}
 
 	msgs := m.ChatMessages()

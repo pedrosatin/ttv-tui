@@ -118,25 +118,25 @@ func TestListErrorIn80And120Columns(t *testing.T) {
 func TestChatHeaderStateIn80Columns(t *testing.T) {
 	langs := []string{i18n.LangPTBR, i18n.LangEN}
 	states := []struct {
-		state     ChatState
+		state     catalog.ChatState
 		wantState map[string]string
 	}{
 		{
-			state: ChatStateConnecting,
+			state: catalog.ChatStateConnecting,
 			wantState: map[string]string{
 				i18n.LangPTBR: "Conectando...",
 				i18n.LangEN:   "Connecting...",
 			},
 		},
 		{
-			state: ChatStateConnected,
+			state: catalog.ChatStateConnected,
 			wantState: map[string]string{
 				i18n.LangPTBR: "Conectado",
 				i18n.LangEN:   "Connected",
 			},
 		},
 		{
-			state: ChatStateReconnecting,
+			state: catalog.ChatStateReconnecting,
 			wantState: map[string]string{
 				i18n.LangPTBR: "Reconectando...",
 				i18n.LangEN:   "Reconnecting...",
@@ -204,7 +204,7 @@ func TestSendNoticeIn80Columns(t *testing.T) {
 			m, _, _ := setupTwoPanelModel(t)
 			m.catalog = cat
 			m = resize(m, 80, 20)
-			m = withChatMessages(t, m, ChatMessage{
+			m = withChatMessages(t, m, catalog.ChatMessage{
 				Kind:        catalog.ChatMessageChat,
 				ID:          "send-1",
 				User:        "pedrosatin",
@@ -236,7 +236,7 @@ func TestSendNoticeIn80Columns(t *testing.T) {
 				m, _, _ := setupTwoPanelModel(t)
 				m.catalog = cat
 				m = resize(m, 80, 20)
-				m = withChatMessages(t, m, ChatMessage{
+				m = withChatMessages(t, m, catalog.ChatMessage{
 					Kind:         catalog.ChatMessageChat,
 					ID:           "rej-1",
 					User:         "pedrosatin",
@@ -350,11 +350,11 @@ func TestCapturePTY80Columns(t *testing.T) {
 	// CASO 2: Cabeçalho do chat em 80 colunas (conectando, conectado, reconectando)
 	for _, st := range []struct {
 		name  string
-		state ChatState
+		state catalog.ChatState
 	}{
-		{"Conectando", ChatStateConnecting},
-		{"Conectado", ChatStateConnected},
-		{"Reconectando", ChatStateReconnecting},
+		{"Conectando", catalog.ChatStateConnecting},
+		{"Conectado", catalog.ChatStateConnected},
+		{"Reconectando", catalog.ChatStateReconnecting},
 	} {
 		t.Run("Caso_2_Cabecalho_"+st.name+"_80_Colunas", func(t *testing.T) {
 			m, _, _ := setupTwoPanelModel(t)
@@ -372,7 +372,7 @@ func TestCapturePTY80Columns(t *testing.T) {
 		m.catalog = catPT
 		m = resize(m, 80, 12)
 		m = withChatMessages(t, m,
-			ChatMessage{
+			catalog.ChatMessage{
 				Generation:  1,
 				Kind:        catalog.ChatMessageChat,
 				ID:          "m1",
@@ -381,7 +381,7 @@ func TestCapturePTY80Columns(t *testing.T) {
 				Body:        "mensagem para a tribo",
 				Delivery:    catalog.ChatDeliverySending,
 			},
-			ChatMessage{
+			catalog.ChatMessage{
 				Generation:   1,
 				Kind:         catalog.ChatMessageChat,
 				ID:           "m2",

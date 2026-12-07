@@ -32,14 +32,14 @@ func TestOrientationColorsPlayerStatesEmitExpectedSGR(t *testing.T) {
 
 	cases := []struct {
 		name  string
-		state PlayerState
+		state catalog.PlayerState
 		want  string // substring of SGR params, e.g. "32" green
 	}{
-		{"starting", PlayerStateStarting, "37"}, // white + bold (ticket 14)
-		{"playing", PlayerStatePlaying, "32"},
-		{"paused", PlayerStatePaused, "33"},
-		{"break", PlayerStateBreak, "36"},
-		{"error", PlayerStateError, "31"},
+		{"starting", catalog.PlayerStateStarting, "37"}, // white + bold (ticket 14)
+		{"playing", catalog.PlayerStatePlaying, "32"},
+		{"paused", catalog.PlayerStatePaused, "33"},
+		{"break", catalog.PlayerStateBreak, "36"},
+		{"error", catalog.PlayerStateError, "31"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -48,10 +48,10 @@ func TestOrientationColorsPlayerStatesEmitExpectedSGR(t *testing.T) {
 			m.player.login = "gaules"
 			m.player.state = tc.state
 			m.player.volume = 80
-			if tc.state == PlayerStateError {
-				m.player.failure = PlayerFailureNetwork
+			if tc.state == catalog.PlayerStateError {
+				m.player.failure = catalog.PlayerFailureNetwork
 			}
-			if tc.state == PlayerStateBreak {
+			if tc.state == catalog.PlayerStateBreak {
 				m.player.breakElapsed = 0
 			}
 			bar := m.StatusBar()
@@ -93,7 +93,7 @@ func TestOrientationColorsAvailabilityAndFocus(t *testing.T) {
 	)
 	m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: 100, Height: 24})
 	m.player.login = "favlive"
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.layout.focus = FocusList
 	m.list.highlightedID = "f1"
 	if items := m.VisibleItems(); len(items) < 3 {
@@ -144,17 +144,17 @@ func TestOrientationColorsChatSystemRejectMention(t *testing.T) {
 	m := newClassicModel(mustCatalog(t, i18n.LangEN), WithChat(&fakeChat{hasToken: true, username: "pedrosatin"}))
 	m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.chat.panel.channel = "gaules"
-	m.chat.panel.state = ChatStateConnected
+	m.chat.panel.state = catalog.ChatStateConnected
 	m.chat.panel.username = "pedrosatin"
 	m.layout.focus = FocusChat
-	m.chat.panel.buf.Append(ChatMessage{Kind: catalog.ChatMessageSystem, Body: "slow mode on"})
-	m.chat.panel.buf.Append(ChatMessage{Kind: catalog.ChatMessageSystem, MsgID: systemMsgIDModeration, Body: "spammer timed out"})
-	m.chat.panel.buf.Append(ChatMessage{Kind: catalog.ChatMessageNotice, Body: "followers-only"})
-	m.chat.panel.buf.Append(ChatMessage{
+	m.chat.panel.buf.Append(catalog.ChatMessage{Kind: catalog.ChatMessageSystem, Body: "slow mode on"})
+	m.chat.panel.buf.Append(catalog.ChatMessage{Kind: catalog.ChatMessageSystem, MsgID: systemMsgIDModeration, Body: "spammer timed out"})
+	m.chat.panel.buf.Append(catalog.ChatMessage{Kind: catalog.ChatMessageNotice, Body: "followers-only"})
+	m.chat.panel.buf.Append(catalog.ChatMessage{
 		Kind: catalog.ChatMessageChat, User: "alice", DisplayName: "Alice", Color: "#FF0000",
 		Body: "hey @pedrosatin check this",
 	})
-	m.chat.panel.buf.Append(ChatMessage{
+	m.chat.panel.buf.Append(catalog.ChatMessage{
 		Kind: catalog.ChatMessageChat, User: "bob", DisplayName: "Bob", Body: "hello", Color: "#00FF00",
 		Delivery: catalog.ChatDeliveryRejected, RejectReason: catalog.ChatRejectSlowMode,
 	})
@@ -225,7 +225,7 @@ func TestOrientationColorsDisabledNoForegroundSGR(t *testing.T) {
 	)
 	// Tall enough for the whole help to sit under the list.
 	m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: 100, Height: 150})
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.player.login = "gaules"
 	m.layout.helpVisible = true
 	m.list.highlightedID = "f1"
@@ -279,7 +279,7 @@ func TestOrientationColorsCLICOLORZeroDisablesEvenWithForce(t *testing.T) {
 		}),
 	)
 	m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: 100, Height: 24})
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.player.login = "gaules"
 	view := m.View()
 	if sgrColorRe.MatchString(view) {
@@ -317,7 +317,7 @@ func TestOrientationColorsHelpLegendAndWidths(t *testing.T) {
 			m := newClassicModel(mustCatalog(t, i18n.LangPTBR))
 			m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: width, Height: 28})
 			m.layout.helpVisible = true
-			m.player.state = PlayerStatePaused
+			m.player.state = catalog.PlayerStatePaused
 			m.player.login = "gaules"
 			view := m.View()
 			plain := ansi.Strip(view)
@@ -372,7 +372,7 @@ func TestAvailabilityTagsNeverTruncatedAt80(t *testing.T) {
 			}),
 		)
 		m.player.login = "liveguy"
-		m.player.state = PlayerStatePlaying
+		m.player.state = catalog.PlayerStatePlaying
 		m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: 80, Height: 24})
 		plain := ansi.Strip(m.View())
 		for _, tag := range []string{
@@ -428,7 +428,7 @@ func TestOrientationColorsPTYEvidenceDump(t *testing.T) {
 	)
 	// Tall enough for the whole help to sit under the list.
 	m, _ = pressKeyMsg(m, tea.WindowSizeMsg{Width: 100, Height: 150})
-	m.player.state = PlayerStatePlaying
+	m.player.state = catalog.PlayerStatePlaying
 	m.player.login = "gaules"
 	m.layout.helpVisible = true
 	m.list.highlightedID = "f1"
@@ -455,7 +455,7 @@ func TestOrientationColorsPTYEvidenceDump(t *testing.T) {
 		}),
 	)
 	m2, _ = pressKeyMsg(m2, tea.WindowSizeMsg{Width: 100, Height: 24})
-	m2.player.state = PlayerStatePlaying
+	m2.player.state = catalog.PlayerStatePlaying
 	m2.player.login = "gaules"
 	m2.layout.helpVisible = true
 	noColorView := m2.View()
