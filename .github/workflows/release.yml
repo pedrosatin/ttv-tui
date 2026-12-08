@@ -11,6 +11,12 @@ on:
 permissions:
   contents: read
 
+# Um grupo por ref: a mesma tag ou o mesmo ensaio não roda em paralelo, e uma
+# release em andamento nunca é cancelada.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   # The window links SDL3 and libmpv, so it builds where those are packaged.
   window:
