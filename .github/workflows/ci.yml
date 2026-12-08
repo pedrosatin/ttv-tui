@@ -1,11 +1,33 @@
 name: CI
 
+# O gate de PR é só Linux e precisa fechar em cerca de 2 minutos. macOS, Windows,
+# o detector de corrida e os cenários da janela rodam depois do merge, na rodada
+# semanal ou por workflow_dispatch.
 on:
   # Push só na main: nas demais branches o pull_request já valida a mudança,
   # e filtrar por branches também deixa as tags (Release) fora do CI.
   push:
     branches: [main]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**/*.md'
+      - 'docs/img/**'
+      - 'assets/**'
+      - '.github/**/*.md'
+      - LICENSE
   pull_request:
+    # ready_for_review roda o gate quando o PR sai de draft.
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**/*.md'
+      - 'docs/img/**'
+      - 'assets/**'
+      - '.github/**/*.md'
+      - LICENSE
+  schedule:
+    - cron: '41 7 * * 1'
+  workflow_dispatch:
 
 # Um push novo no mesmo PR cancela o run anterior. Na main cada push tem grupo
 # próprio (o run_id): sem isso, um terceiro push substituiria o run ainda
@@ -20,8 +42,48 @@ permissions:
   contents: read
 
 jobs:
+  # Diz aos jobs condicionais o que mudou. Em schedule e workflow_dispatch, ou
+  # sem um commit anterior para comparar, tudo conta como alterado.
+  changes:
+    name: Changed paths
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      window: ${{ steps.diff.outputs.window }}
+      modules: ${{ steps.diff.outputs.modules }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # No PR o HEAD é o merge: o primeiro pai é a base.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+
+      - name: Compare with the base
+        id: diff
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          window=true
+          modules=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request || "$GITHUB_EVENT_NAME" == push ]] &&
+            files=$(git diff --name-only --no-renames "$BEFORE" HEAD); then
+            echo "$files"
+            grep -qE '^(window/|tools/window-scenarios/|internal/fixture/|go\.(mod|sum)$|\.github/workflows/ci\.yml$)' <<< "$files" || window=false
+            grep -qE '^(window/)?go\.(mod|sum)$' <<< "$files" || modules=false
+          fi
+          {
+            echo "window=$window"
+            echo "modules=$modules"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  # Fora do PR comum: uma vulnerabilidade nova não depende do diff, e a rodada
+  # na main e a semanal a pegam. No PR só quando os módulos mudam.
   govulncheck:
     name: Govulncheck (root and window)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.modules == 'true'
     runs-on: ubuntu-latest
     # .github/images/arch-ci/README.md explains how to renew this digest.
     container: ghcr.io/pedrosatin/ttv-tui-arch-ci@sha256:8da8d3f4904a0060d443feb4580f687b77f86fda9b9d5c370723021c884bb411
@@ -33,6 +95,8 @@ jobs:
           echo "sdl3 $(pkg-config --modversion sdl3), mpv $(pkg-config --modversion mpv)"
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -58,7 +122,8 @@ jobs:
         run: govulncheck ./...
 
   ci:
-    name: Build, Lint & Test
+    name: Build & Test
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -68,6 +133,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -81,26 +148,16 @@ jobs:
       - name: Build packages
         run: go build ./...
 
-      # The one Linux job also builds for a Unix the app does not support, so no
-      # other Linux job has to repeat the build and vet just to carry this step.
-      - name: Build for an unsupported Unix
-        run: GOOS=freebsd GOARCH=amd64 go build ./...
+      # No PR, uma única passagem sem o detector, que é o passo mais lento. Na
+      # main, na semanal e no dispatch, os pacotes de RACE_PACKAGES rodam só sob
+      # -race (nenhum teste deles tem a tag `!race`) e os demais sem ele.
+      # test-json.sh registra a duração de cada pacote.
+      - name: Run tests
+        if: github.event_name == 'pull_request'
+        run: .github/scripts/test-json.sh all -count=1 ./...
 
-      - name: Run go vet
-        run: go vet ./...
-
-      - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
-        with:
-          version: v2.15.0
-
-      # The packages in RACE_PACKAGES only run under the race detector below, so
-      # they are left out here. Every other package, including new ones, runs
-      # here. test-json.sh logs the duration of each package. The race run is
-      # the only Linux run of those five: it executes every test of theirs, and
-      # none carries a `!race` build tag. macOS and Windows still run them
-      # without the detector in the portability matrix.
       - name: Run tests (packages outside the race run)
+        if: github.event_name != 'pull_request'
         run: |
           read -ra race <<< "$RACE_PACKAGES"
           # Fora do <(...): uma falha do go list aqui encerra o passo, em vez de
@@ -112,6 +169,7 @@ jobs:
           .github/scripts/test-json.sh common -count=1 "${packages[@]}"
 
       - name: Run race detector on concurrent packages
+        if: github.event_name != 'pull_request'
         run: |
           read -ra race <<< "$RACE_PACKAGES"
           .github/scripts/test-json.sh race -race -count=1 "${race[@]}"
@@ -121,10 +179,64 @@ jobs:
           shellcheck packaging/install.sh packaging/install_test.sh .github/scripts/test-json.sh
           bash packaging/install_test.sh
 
+      # O pwsh do runner Linux pega erro de sintaxe sem um runner Windows.
+      - name: Parse Windows installer
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'packaging/install.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+
+  # Separado dos testes para os dois fecharem cedo.
+  static:
+    name: Lint & Cross-compile
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # O workflow entra na chave para este job ter um cache próprio: com a
+      # mesma chave do job de testes, só um dos dois conseguiria salvar.
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            .github/workflows/ci.yml
+
+      - name: Run go vet
+        run: |
+          go vet ./...
+          go vet -tags cenarios ./tools/window-scenarios
+
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+
+      # go vet compila produção e testes, então prova os outros sistemas sem um
+      # runner deles. O FreeBSD, sem suporte do app, só precisa compilar.
+      - name: Cross-compile for macOS, Windows and an unsupported Unix
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          GOOS=darwin GOARCH=arm64 go vet ./...
+          GOOS=windows GOARCH=amd64 go vet ./...
+          GOOS=freebsd GOARCH=amd64 go build ./...
+
   # The window is its own module: it links SDL3 and libmpv, which only some
   # systems package, so the rest of the build never depends on it.
   window:
     name: Window (Arch)
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'push' || needs.changes.outputs.window == 'true'
     runs-on: ubuntu-latest
     # .github/images/arch-ci/README.md explains how to renew this digest.
     container: ghcr.io/pedrosatin/ttv-tui-arch-ci@sha256:8da8d3f4904a0060d443feb4580f687b77f86fda9b9d5c370723021c884bb411
@@ -137,6 +249,8 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -148,26 +262,31 @@ jobs:
         working-directory: window
         run: |
           go mod tidy -diff
-          go build -tags windowtest -buildvcs=false -o /tmp/ttv-tui-window .
+          go build -buildvcs=false -o /tmp/ttv-tui-window .
           go vet ./...
           go vet -tags windowtest ./...
-          go test -buildvcs=false ./...
           go test -tags windowtest -buildvcs=false ./...
+          # A suíte já rodou acima. Sem a tag sobram só os testes de
+          # test_disabled_test.go (`!windowtest`), todos TestProduction*.
+          go test -buildvcs=false -run '^TestProduction' .
 
       # A janela real, offscreen no llvmpipe do mesa, com GQL, IRC e vídeo de
       # fixture: sem compositor, sem live e sem rede. Cenário marcado com bug
       # conhecido (W1, W4…) aparece como SKIP até a correção chegar.
       - name: Window UX scenarios (offscreen)
+        if: github.event_name != 'pull_request'
         env:
           TMPDIR: /tmp
         run: |
-          go vet -tags cenarios ./tools/window-scenarios
           go test -tags cenarios -count=1 -parallel 3 -v ./tools/window-scenarios
 
   # The release ships the window only for Linux (ADR 0012). These builds keep the
   # Windows (MSYS2 UCRT64) and macOS (Homebrew) code compiling and its tests running.
+  # Never on a pull request: on main when the window changes, weekly and by hand.
   window-other:
     name: Window (${{ matrix.os }})
+    needs: changes
+    if: github.event_name != 'pull_request' && needs.changes.outputs.window == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -177,6 +296,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install SDL3 and libmpv (macOS)
         if: runner.os == 'macOS'
@@ -207,9 +328,6 @@ jobs:
           go-version-file: window/go.mod
           cache: false
 
-      - name: Install govulncheck
-        uses: ./.github/actions/govulncheck
-
       # The default macOS TMPDIR is too long for a Unix socket path.
       - name: Build, vet and test (macOS)
         if: runner.os == 'macOS'
@@ -218,7 +336,6 @@ jobs:
           TMPDIR: /tmp
         run: |
           go mod tidy -diff
-          govulncheck ./...
           go build -buildvcs=false -o ttv-tui-window .
           go vet ./...
           go test -buildvcs=false ./...
@@ -267,13 +384,14 @@ jobs:
           CGO_ENABLED: "1"
         run: |
           go mod tidy -diff
-          govulncheck ./...
           go build -buildvcs=false -o ttv-tui-window.exe .
           go vet ./...
           go test -count=1 -buildvcs=false ./...
 
+      # The release builds the zip it ships. Here it is only checked weekly and by
+      # hand, not on each push to main.
       - name: Package the Windows zip
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && github.event_name != 'push'
         shell: msys2 {0}
         timeout-minutes: 6
         env:
@@ -293,7 +411,7 @@ jobs:
       # keep answering with an exact hit that never saves again, are not
       # restored.
       - name: Save the window Go cache (Windows)
-        if: runner.os == 'Windows' && steps.go-cache.outputs.cache-hit != 'true'
+        if: runner.os == 'Windows' && github.event_name != 'push' && steps.go-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -304,7 +422,7 @@ jobs:
       # Without MSYS2 on PATH, a DLL missing from the zip stops the process before
       # main. Any other probe result is fine: the runner may lack a usable GPU.
       - name: Check the zip loads without MSYS2
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && github.event_name != 'push'
         shell: pwsh
         timeout-minutes: 3
         run: |
@@ -329,7 +447,7 @@ jobs:
 
       # Lets a branch be tried on a real Windows before a release has the zip.
       - name: Upload the Windows zip
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && github.event_name != 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ttv-tui-window-windows
@@ -337,13 +455,13 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Proves on every push that the app and its tests compile on macOS and Windows,
-  # and that the suite runs there. Linux is the "Build, Lint & Test" job above,
-  # which builds, vets and tests it, so it is not repeated here. The suite needs
-  # neither mpv nor streamlink; only the Windows handshake step below uses a
-  # real mpv.
+  # Proves after each merge, weekly and by hand that the suite runs on macOS and
+  # Windows; a pull request only cross-compiles for them (static job). Linux is
+  # not repeated here. The suite needs neither mpv nor streamlink; only the
+  # Windows handshake step below uses a real mpv.
   portability:
     name: Build & Test (${{ matrix.os }})
+    if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -364,6 +482,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
