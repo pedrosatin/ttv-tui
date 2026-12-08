@@ -56,6 +56,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # No PR o HEAD é o merge: o primeiro pai é a base.
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
 
@@ -94,6 +95,8 @@ jobs:
           echo "sdl3 $(pkg-config --modversion sdl3), mpv $(pkg-config --modversion mpv)"
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -130,6 +133,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -192,6 +197,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # O workflow entra na chave para este job ter um cache próprio: com a
       # mesma chave do job de testes, só um dos dois conseguiria salvar.
@@ -242,6 +249,8 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -265,7 +274,7 @@ jobs:
       # fixture: sem compositor, sem live e sem rede. Cenário marcado com bug
       # conhecido (W1, W4…) aparece como SKIP até a correção chegar.
       - name: Window UX scenarios (offscreen)
-        if: github.event_name != 'pull_request' && needs.changes.outputs.window == 'true'
+        if: github.event_name != 'pull_request'
         env:
           TMPDIR: /tmp
         run: |
@@ -287,6 +296,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install SDL3 and libmpv (macOS)
         if: runner.os == 'macOS'
@@ -471,6 +482,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
