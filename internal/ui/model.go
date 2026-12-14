@@ -309,13 +309,16 @@ type listState struct {
 	loadFailed bool // the last load failed; an empty list is missing data, not an empty result
 	categories []catalog.Category
 	channels   []catalog.Channel
-	nextCursor string
-	hasMore    bool
-	filter     string
-	filtering  bool
-	search     searchState
-	quickOpen  quickOpenState
-	prefs      channelPrefs
+	// filterCache holds prepared ToLower(filterText) fields for the loaded
+	// listing. Shared across Model copies like tracker and prefs.saves.
+	filterCache *listingFilterCache
+	nextCursor  string
+	hasMore     bool
+	filter      string
+	filtering   bool
+	search      searchState
+	quickOpen   quickOpenState
+	prefs       channelPrefs
 
 	highlightedPlatform string // canonical platform of highlightedLogin
 	highlightedID       string
@@ -506,14 +509,15 @@ func New(cat *i18n.Catalog, opts ...Option) Model {
 		catalog: cat,
 		keys:    defaultKeys(),
 		list: listState{
-			tracker:    &requestTracker{},
-			pageSize:   defaultCategoryPageSize,
-			mode:       ModeCategories,
-			generation: 1,
-			hydrateGen: 1,
-			favorites:  make([]catalog.Channel, 0),
-			recents:    make([]catalog.Channel, 0),
-			prefs:      channelPrefs{saves: &saveSlot{}},
+			tracker:     &requestTracker{},
+			pageSize:    defaultCategoryPageSize,
+			mode:        ModeCategories,
+			generation:  1,
+			hydrateGen:  1,
+			filterCache: &listingFilterCache{},
+			favorites:   make([]catalog.Channel, 0),
+			recents:     make([]catalog.Channel, 0),
+			prefs:       channelPrefs{saves: &saveSlot{}},
 		},
 		player:     playbackState{volume: 100},
 		chat:       chatState{panel: newChatPanel()},
