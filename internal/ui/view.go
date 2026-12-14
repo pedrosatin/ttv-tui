@@ -198,6 +198,9 @@ const listRowPrefixCells = 12
 // hasWideRune reports whether s contains a grapheme that occupies two terminal
 // cells under the default (non–East-Asian) width tables (CJK, emoji, …).
 func hasWideRune(s string) bool {
+	if plainASCII(s) {
+		return false
+	}
 	for _, r := range ansi.Strip(s) {
 		if r == '\n' || r == '\r' {
 			continue
