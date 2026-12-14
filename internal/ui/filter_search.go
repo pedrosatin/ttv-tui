@@ -293,5 +293,5 @@ func (m Model) filterHasNoMatches() bool {
 	if !m.hasData() {
 		return false
 	}
-	return len(m.VisibleItems()) == 0
+	return !m.hasVisibleItems()
 }

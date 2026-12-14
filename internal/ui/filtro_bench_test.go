@@ -10,7 +10,7 @@ import (
 
 // filterBenchModel monta uma listagem grande. Com unicodeEvery > 0, um a cada
 // unicodeEvery canais tem emoji no título, e os outros ficam em ASCII.
-func filterBenchModel(b *testing.B, n, unicodeEvery int) Model {
+func filterBenchModel(b testing.TB, n, unicodeEvery int) Model {
 	b.Helper()
 	cat, err := i18n.New(i18n.LangEN)
 	if err != nil {
