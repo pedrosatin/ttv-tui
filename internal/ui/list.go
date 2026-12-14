@@ -208,8 +208,20 @@ func channelMatches(a, b catalog.Channel) bool {
 // favorito entre eles fica no lugar dele, marcado com ★, e os favoritos e
 // recentes que não são resultado ficam na tela inicial.
 func (m Model) VisibleItems() []ListItem {
+	return m.visibleItems(0)
+}
+
+// hasVisibleItems reports whether VisibleItems would return at least one item,
+// stopping at the first.
+func (m Model) hasVisibleItems() bool {
+	return len(m.visibleItems(1)) > 0
+}
+
+// visibleItems is VisibleItems that stops once it holds limit items (0: no limit).
+func (m Model) visibleItems(limit int) []ListItem {
 	m.list.syncFilterCacheToListings()
 	p := itemPass{
+		limit:      limit,
 		query:      filterQuery(m.list.filter),
 		prefs:      m.list.prefs,
 		seenStable: make(map[seenChannelKey]struct{}),
@@ -229,6 +241,7 @@ func (m Model) VisibleItems() []ListItem {
 // pass and the channels already listed, which a later origin skips.
 type itemPass struct {
 	query      string // text filter, trimmed and lowercased
+	limit      int    // stops the pass at this many items; 0 means no limit
 	prefs      channelPrefs
 	seenStable map[seenChannelKey]struct{}
 	seenIDs    map[seenChannelKey]struct{}
@@ -306,6 +319,10 @@ func (p itemPass) matchesListed(i int, ch catalog.Channel) bool {
 		}
 	}
 	return p.matchesFilter(ch.DisplayName, ch.Login, channelTitleText(ch))
+}
+
+func (p itemPass) full(items []ListItem) bool {
+	return p.limit > 0 && len(items) >= p.limit
 }
 
 // matchesCategory reports whether name passes the text filter, preferring
@@ -466,6 +483,9 @@ func (m Model) appendYouTubeOffer(items []ListItem, p itemPass) []ListItem {
 // inicial, elas já aparecem na seção própria e não se repetem no catálogo.
 func (m Model) appendCategories(items []ListItem, cats []catalog.Category, p itemPass) []ListItem {
 	for i, cat := range cats {
+		if p.full(items) {
+			break
+		}
 		if !p.matchesCategory(i, cat.Name) {
 			continue
 		}
@@ -483,10 +503,13 @@ func (m Model) appendCategories(items []ListItem, cats []catalog.Category, p ite
 // channels the search query names exactly.
 func (m Model) appendListed(items []ListItem, p itemPass, itemType ListItemType) []ListItem {
 	for i, ch := range m.list.channels {
+		if p.full(items) {
+			break
+		}
 		if itemType == ItemTypeExactChannel && !catalog.ExactChannelMatch(platformSearchQuery(m.list.search.query), ch) {
 			continue
 		}
-		if p.isSeen(ch) || !p.passesListed(i, ch) {
+		if !p.passesListed(i, ch) || p.isSeen(ch) {
 			continue
 		}
 		avail := m.listingAvailability(ch)
