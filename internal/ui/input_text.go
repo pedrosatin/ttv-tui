@@ -10,6 +10,9 @@ import (
 // sanitizeChatText is shared by text inputs and untrusted plain-text output.
 // Preserve Unicode (including emoji sequences); flatten line breaks and tabs.
 func sanitizeChatText(s string) string {
+	if plainASCII(s) {
+		return s
+	}
 	// The ANSI parser operates on bytes. Translate Unicode C1 controls to their
 	// seven-bit ESC equivalents without changing UTF-8 continuation bytes.
 	var escaped strings.Builder

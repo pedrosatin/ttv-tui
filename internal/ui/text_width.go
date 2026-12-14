@@ -11,6 +11,9 @@ import (
 // of these sequences. Combining accents and CJK are deliberately preserved.
 // This is a display transform: source data, outgoing chat and clipboard stay raw.
 func normalizeScreenText(s string) string {
+	if isASCII(s) {
+		return s
+	}
 	var b strings.Builder
 	b.Grow(len(s))
 	skipJoined := false
@@ -44,6 +47,17 @@ func normalizeScreenText(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// isASCII reports whether s has only bytes below 0x80: none of the runes
+// normalizeScreenText drops or tracks exist there.
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
 }
 
 func isEmoji(r rune) bool {
