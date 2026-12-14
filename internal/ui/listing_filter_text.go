@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
 )
@@ -24,6 +25,7 @@ type listingCategoryFilterText struct {
 // It lives behind a pointer on listState so Model value copies share it the
 // same way they share requestTracker and saveSlot.
 type listingFilterCache struct {
+	mu           sync.Mutex
 	channels     []catalog.Channel
 	channelText  []listingFilterText
 	categories   []catalog.Category
@@ -92,15 +94,17 @@ func (l *listState) syncFilterCacheToListings() {
 	if c == nil {
 		return
 	}
-	if len(l.channels) == 0 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(l.channels) == 0 || !sameChannelListing(c.channels, l.channels) {
 		c.channelText = nil
 		c.channels = nil
 	}
-	if len(l.categories) == 0 {
+	if len(l.categories) == 0 || !sameCategoryListing(c.categories, l.categories) {
 		c.categoryText = nil
 		c.categories = nil
 	}
-	if len(l.search.categories) == 0 {
+	if len(l.search.categories) == 0 || !sameCategoryListing(c.searchCats, l.search.categories) {
 		c.searchText = nil
 		c.searchCats = nil
 	}
@@ -110,6 +114,8 @@ func (l *listState) syncFilterCacheToListings() {
 // slice changed. Memory stays proportional to the channels still held.
 func (l *listState) ensureChannelFilterText() []listingFilterText {
 	cache := l.listingFilters()
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
 	if len(l.channels) == 0 {
 		cache.channelText = nil
 		cache.channels = nil
@@ -129,11 +135,15 @@ func (l *listState) ensureChannelFilterText() []listingFilterText {
 
 func (l *listState) ensureCategoryFilterText() []listingCategoryFilterText {
 	cache := l.listingFilters()
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
 	return ensureCategoryFilterFields(&cache.categoryText, &cache.categories, l.categories)
 }
 
 func (l *listState) ensureSearchCategoryFilterText() []listingCategoryFilterText {
 	cache := l.listingFilters()
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
 	return ensureCategoryFilterFields(&cache.searchText, &cache.searchCats, l.search.categories)
 }
 

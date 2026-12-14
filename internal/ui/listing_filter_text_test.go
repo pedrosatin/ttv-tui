@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+	"sync"
 	"testing"
 
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
@@ -171,4 +173,46 @@ func TestListingFilterTextLiberaCacheQuandoListagemSome(t *testing.T) {
 	if m.list.filterCache.channels != nil || len(m.list.filterCache.channelText) != 0 {
 		t.Fatalf("cache retido sem canais: channels=%v text=%d", m.list.filterCache.channels, len(m.list.filterCache.channelText))
 	}
+}
+
+func TestListingFilterTextLiberaCacheQuandoListagemTroca(t *testing.T) {
+	m := channelsModelForTest(t, 20).SetFilter("streamer")
+	m.VisibleItems()
+	m.list.channels = append([]catalog.Channel(nil), m.list.channels[:5]...)
+	m.list.filter = ""
+	m.VisibleItems()
+	if c := m.list.filterCache; c.channels != nil || c.channelText != nil {
+		t.Fatalf("cache reteve a listagem anterior: %d linhas", len(c.channelText))
+	}
+}
+
+func TestListingFilterTextCopiasDoModeloSemRace(t *testing.T) {
+	m := channelsModelForTest(t, 200).SetFilter("streamer")
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func(m Model) {
+			defer wg.Done()
+			for range 20 {
+				m.VisibleItems()
+			}
+		}(m)
+	}
+	wg.Wait()
+}
+
+func channelsModelForTest(t *testing.T, n int) Model {
+	t.Helper()
+	m := newClassicModel(testCatalog(t, i18n.LangEN))
+	m.list.mode = ModeChannels
+	m.list.channels = make([]catalog.Channel, n)
+	for i := range n {
+		m.list.channels[i] = catalog.Channel{
+			ID:           fmt.Sprint(i),
+			Login:        fmt.Sprintf("streamer_%d", i),
+			DisplayName:  fmt.Sprintf("Streamer_%d", i),
+			Availability: catalog.AvailabilityLive,
+		}
+	}
+	return m
 }
