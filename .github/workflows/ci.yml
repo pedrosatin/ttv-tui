@@ -70,7 +70,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == pull_request || "$GITHUB_EVENT_NAME" == push ]] &&
             files=$(git diff --name-only --no-renames "$BEFORE" HEAD); then
             echo "$files"
-            grep -qE '^(window/|tools/window-scenarios/|internal/fixture/|go\.(mod|sum)$|\.github/workflows/ci\.yml$)' <<< "$files" || window=false
+            grep -qE '^(window/|tools/window-scenarios/|internal/fixture/|internal/privdir/|go\.(mod|sum)$|\.github/workflows/ci\.yml$)' <<< "$files" || window=false
             grep -qE '^(window/)?go\.(mod|sum)$' <<< "$files" || modules=false
           fi
           {
