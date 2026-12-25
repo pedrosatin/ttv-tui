@@ -6,10 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"syscall"
 
 	"github.com/pedrosatin/ttv-tui/internal/config"
+	"github.com/pedrosatin/ttv-tui/internal/privdir"
 )
 
 // checkDirPrivacy accepts dir only if it sits inside %LOCALAPPDATA% with no
@@ -36,37 +35,10 @@ func checkDirPrivacy(dir string, _ os.FileInfo) error {
 	if err != nil {
 		return fmt.Errorf("player: session directory %q: %w", dir, err)
 	}
-	// Both identities: a moved AppData\Local is a junction at the usual path, and
-	// dir may be spelled through either side of it.
-	root, err := os.Stat(local)
-	if err != nil {
-		return fmt.Errorf("player: session directory %q: %w", dir, err)
+	if err := privdir.CheckInsideLocalAppData(dir, local); err != nil {
+		return fmt.Errorf("player: %w", err)
 	}
-	rootLink, err := os.Lstat(local)
-	if err != nil {
-		return fmt.Errorf("player: session directory %q: %w", dir, err)
-	}
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return fmt.Errorf("player: session directory %q: %w", dir, err)
-	}
-	for current := abs; ; {
-		fi, err := os.Lstat(current)
-		if err != nil {
-			return fmt.Errorf("player: session directory %q: %w", dir, err)
-		}
-		if os.SameFile(fi, root) || os.SameFile(fi, rootLink) {
-			return nil
-		}
-		if isReparsePoint(fi) {
-			return fmt.Errorf("player: session directory %q goes through reparse point %q", dir, current)
-		}
-		parent := filepath.Dir(current)
-		if parent == current {
-			return fmt.Errorf("player: session directory %q is outside %q", dir, local)
-		}
-		current = parent
-	}
+	return nil
 }
 
 // checkInputConfTarget refuses a reparse point at path instead of replacing it.
@@ -90,6 +62,5 @@ func checkInputConfTarget(path string) error {
 // isReparsePoint reads the attribute itself: it covers symlinks, junctions and
 // any other tag, while the mode bits Go derives from it depend on the tag.
 func isReparsePoint(fi os.FileInfo) bool {
-	attrs, ok := fi.Sys().(*syscall.Win32FileAttributeData)
-	return !ok || attrs.FileAttributes&syscall.FILE_ATTRIBUTE_REPARSE_POINT != 0
+	return privdir.IsReparsePoint(fi)
 }
