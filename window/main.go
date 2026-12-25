@@ -70,7 +70,7 @@ func main() {
 		app_id = "ttv-tui"
 	}
 
-	dir, err := os.MkdirTemp("", "ttv-shell-")
+	dir, err := createWindowTempDir()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

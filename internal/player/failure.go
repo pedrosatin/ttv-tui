@@ -97,7 +97,7 @@ func ClassifyTargetLine(line string, t Target) catalog.PlayerFailure {
 // ("KeyError" with no message), which only means something as the last line of
 // a Python traceback.
 func classifyLine(line string, afterTraceback bool) catalog.PlayerFailure {
-	if isQuietLogLine(line) {
+	if isQuietLogLine(line) || isPluginFallbackLine(line) {
 		return catalog.PlayerFailureNone
 	}
 	l := strings.ToLower(line)
@@ -211,10 +211,7 @@ func isYouTubeLoginRequiredLine(l string) bool {
 // streamlink (plugin, import, código), e não do canal ou da rede.
 const buildExceptions = `(?:PluginError|ModuleNotFoundError|ImportError|SyntaxError|AttributeError|TypeError|KeyError)`
 
-// pythonException casa o nome da exceção como o Python o imprime, com
-// maiúsculas e dois-pontos: "KeyError: 'data'", "streamlink.exceptions.PluginError: ...".
-// Um login como "keyerror" ou "xtypeerrorx" não tem esse formato.
-var pythonException = regexp.MustCompile(buildExceptions + `:`)
+var pythonException = regexp.MustCompile(`^\s*(?:error:\s+|\[[^\]]*\]\[[^\]]*\]\s+)?(?:[A-Za-z_]\w*\.)*[A-Za-z_]*` + buildExceptions + `:`)
 
 // bareException é a última linha de um traceback cuja exceção não tem mensagem.
 var bareException = regexp.MustCompile(`^\s*(?:[A-Za-z_]\w*\.)*` + buildExceptions + `\s*$`)

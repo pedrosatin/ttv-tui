@@ -9,9 +9,12 @@ require (
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/charmbracelet/x/vt v0.1.0
 	github.com/creack/pty v1.1.24
+	github.com/pedrosatin/ttv-tui v0.0.0
 	golang.org/x/image v0.47.0
 	golang.org/x/sys v0.49.0
 )
+
+replace github.com/pedrosatin/ttv-tui => ..
 
 require (
 	github.com/charmbracelet/colorprofile v0.4.2 // indirect

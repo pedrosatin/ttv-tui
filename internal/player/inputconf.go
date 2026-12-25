@@ -84,12 +84,20 @@ func writeInputConf(path string) error {
 
 // checkPrivateDir accepts only a real directory that no other user can reach.
 func checkPrivateDir(dir string) error {
+	_, err := checkPrivateDirInfo(dir)
+	return err
+}
+
+func checkPrivateDirInfo(dir string) (os.FileInfo, error) {
 	fi, err := os.Lstat(dir)
 	if err != nil {
-		return fmt.Errorf("player: session directory: %w", err)
+		return nil, fmt.Errorf("player: session directory: %w", err)
 	}
 	if !fi.IsDir() {
-		return fmt.Errorf("player: session directory %q is not a directory", dir)
+		return nil, fmt.Errorf("player: session directory %q is not a directory", dir)
 	}
-	return checkDirPrivacy(dir, fi)
+	if err := checkDirPrivacy(dir, fi); err != nil {
+		return nil, err
+	}
+	return fi, nil
 }
