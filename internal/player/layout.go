@@ -1,6 +1,7 @@
 package player
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -130,7 +131,7 @@ func prepareSession(runtimeDir string, gen uint64) (sessionLayout, error) {
 func prepareSessionForRole(runtimeDir string, gen uint64, preview bool) (sessionLayout, error) {
 	var primaryErr error
 	if runtimeDir != "" {
-		l, err := prepareIn(runtimeDir, gen)
+		l, err := prepareIn(runtimeDir, gen, preview)
 		if err == nil {
 			return l, nil
 		}
@@ -220,7 +221,7 @@ func prepareFallbackFor(gen uint64, preview bool) (sessionLayout, error) {
 // absolute first: the session directory, the endpoint, input.conf and the plugin
 // directory are handed to streamlink, which runs inside the session and would
 // read a relative one from there.
-func prepareIn(runtimeDir string, gen uint64) (sessionLayout, error) {
+func prepareIn(runtimeDir string, gen uint64, preview bool) (sessionLayout, error) {
 	runtimeDir, err := filepath.Abs(runtimeDir)
 	if err != nil {
 		return sessionLayout{}, err
@@ -228,21 +229,81 @@ func prepareIn(runtimeDir string, gen uint64) (sessionLayout, error) {
 	if err := checkRuntimeDirFits(runtimeDir, gen); err != nil {
 		return sessionLayout{}, err
 	}
-	if err := os.MkdirAll(runtimeDir, 0o700); err != nil {
-		return sessionLayout{}, err
-	}
-	if runtime.GOOS != "windows" {
-		if err := checkPrivateDir(runtimeDir); err != nil {
+	var parentInfo, baseInfo os.FileInfo
+	parent := filepath.Dir(runtimeDir)
+	if preview {
+		if err := os.MkdirAll(parent, 0o700); err != nil {
 			return sessionLayout{}, err
+		}
+		if runtime.GOOS != "windows" {
+			parentInfo, err = checkPrivateDirInfo(parent)
+			if err != nil {
+				return sessionLayout{}, err
+			}
+			root, err := os.OpenRoot(parent)
+			if err != nil {
+				return sessionLayout{}, err
+			}
+			defer func() { _ = root.Close() }()
+			rootInfo, err := root.Stat(".")
+			if err != nil || !os.SameFile(parentInfo, rootInfo) {
+				return sessionLayout{}, fmt.Errorf("player: session directory %q changed during check", parent)
+			}
+			sub := filepath.Base(runtimeDir)
+			if err := root.Mkdir(sub, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+				return sessionLayout{}, err
+			}
+			baseInfo, err = root.Lstat(sub)
+			if err != nil {
+				return sessionLayout{}, err
+			}
+			if !baseInfo.IsDir() {
+				return sessionLayout{}, fmt.Errorf("player: session directory %q is not a directory", runtimeDir)
+			}
+			if err := checkDirPrivacy(runtimeDir, baseInfo); err != nil {
+				return sessionLayout{}, err
+			}
+		} else {
+			if err := os.MkdirAll(runtimeDir, 0o700); err != nil {
+				return sessionLayout{}, err
+			}
+		}
+	} else {
+		if err := os.MkdirAll(runtimeDir, 0o700); err != nil {
+			return sessionLayout{}, err
+		}
+		if runtime.GOOS != "windows" {
+			baseInfo, err = checkPrivateDirInfo(runtimeDir)
+			if err != nil {
+				return sessionLayout{}, err
+			}
 		}
 	}
 	dir, err := os.MkdirTemp(runtimeDir, fmt.Sprintf("%d-", gen))
 	if err != nil {
 		return sessionLayout{}, err
 	}
+	if runtime.GOOS != "windows" {
+		afterBase, err := checkPrivateDirInfo(runtimeDir)
+		if err != nil || !os.SameFile(baseInfo, afterBase) {
+			return sessionLayout{}, fmt.Errorf("player: session directory %q changed during setup", runtimeDir)
+		}
+		if preview {
+			afterParent, err := checkPrivateDirInfo(parent)
+			if err != nil || !os.SameFile(parentInfo, afterParent) {
+				return sessionLayout{}, fmt.Errorf("player: session directory %q changed during setup", parent)
+			}
+		}
+	}
 	if err := os.Chmod(dir, 0o700); err != nil {
 		_ = os.RemoveAll(dir)
 		return sessionLayout{}, err
+	}
+	if runtime.GOOS != "windows" {
+		if err := checkPrivateDir(dir); err != nil {
+			_ = os.RemoveAll(dir)
+			return sessionLayout{}, err
+		}
 	}
 	endpoint, err := endpointInDir(dir)
 	if err != nil {

@@ -26,6 +26,7 @@ func TestRuntimeBasePrivacy(t *testing.T) {
 		wantFallback bool
 	}{
 		{"shared", 0o777, false, true},
+		{"sticky", os.ModeSticky | 0o777, false, true},
 		{"group", 0o710, false, true},
 		{"other", 0o701, false, true},
 		{"symlink", 0o700, true, true},
@@ -175,4 +176,189 @@ func TestSessaoAbreComNomesOcupadosEmTmp(t *testing.T) {
 		t.Fatalf("streamlink started %d times, want 2", got)
 	}
 	mgr.Stop()
+}
+
+func TestPreviewParentPrivacy(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		mode         os.FileMode
+		symlink      bool
+		wantFallback bool
+	}{
+		{"shared", 0o777, false, true},
+		{"sticky", os.ModeSticky | 0o777, false, true},
+		{"sticky_group", os.ModeSticky | 0o770, false, true},
+		{"group", 0o750, false, true},
+		{"other", 0o705, false, true},
+		{"symlink", 0o700, true, true},
+		{"private", 0o700, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			realBase := privateDir(t)
+			if err := os.Chmod(realBase, tc.mode); err != nil {
+				t.Fatal(err)
+			}
+			parentDir := realBase
+			if tc.symlink {
+				parentDir = filepath.Join(privateDir(t), "link")
+				if err := os.Symlink(realBase, parentDir); err != nil {
+					t.Fatal(err)
+				}
+			}
+			fallback := privateDir(t)
+			restore := setFallbackBaseDirForTest(fallback)
+			t.Cleanup(restore)
+
+			mgr := NewPreview(Options{
+				RuntimeDir: parentDir,
+				Command:    helperCommand("play"),
+				SocketWait: 5 * time.Second,
+				StopWait:   500 * time.Millisecond,
+			})
+			t.Cleanup(mgr.Close)
+
+			gen, err := mgr.Start(testTarget("preview-privacy"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+			mgr.mu.Lock()
+			dir := mgr.session.dir
+			mgr.mu.Unlock()
+
+			if tc.wantFallback {
+				if filepath.Dir(dir) != fallback {
+					t.Errorf("preview used rejected parent %q: got dir %q, want under %q", parentDir, dir, fallback)
+				}
+				if !strings.HasPrefix(filepath.Base(dir), fmt.Sprintf("ttv-tui-preview-%d-", gen)) {
+					t.Errorf("preview fallback dir = %q, want ttv-tui-preview-%d-<rand>", dir, gen)
+				}
+				entries, err := os.ReadDir(realBase)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(entries) != 0 {
+					t.Errorf("rejected parent contains entries: %v", entries)
+				}
+			} else {
+				wantParent := filepath.Join(parentDir, previewSubdir)
+				if filepath.Dir(dir) != wantParent {
+					t.Errorf("preview dir = %q, want under %q", dir, wantParent)
+				}
+			}
+			mgr.Stop()
+			if _, err := os.Stat(dir); !os.IsNotExist(err) {
+				t.Errorf("preview session directory remains after Stop: %v", err)
+			}
+		})
+	}
+}
+
+func TestPreviewAndMainWithNonPrivateSharedParent(t *testing.T) {
+	skipWithoutSocketFile(t)
+	for _, tc := range []struct {
+		name string
+		mode os.FileMode
+	}{
+		{"world_writable", 0o777},
+		{"sticky_world_writable", os.ModeSticky | 0o777},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base, err := os.MkdirTemp("/tmp", "shared-parent-")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.RemoveAll(base) })
+			useTempDir(t, base)
+			t.Setenv("XDG_RUNTIME_DIR", "")
+
+			shared := config.RuntimeDir()
+			if err := os.Mkdir(shared, 0o777); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(shared, tc.mode); err != nil {
+				t.Fatal(err)
+			}
+
+			mainMgr := New(Options{
+				Command:    helperCommand("play"),
+				SocketWait: 5 * time.Second,
+				StopWait:   500 * time.Millisecond,
+			})
+			t.Cleanup(mainMgr.Close)
+			mainGen, err := mainMgr.Start(testTarget("main"))
+			if err != nil {
+				t.Fatalf("main Start: %v", err)
+			}
+			waitForState(t, mainMgr.Events(), mainGen, catalog.PlayerStatePlaying, 5*time.Second)
+			mainMgr.mu.Lock()
+			mainDir := mainMgr.session.dir
+			mainMgr.mu.Unlock()
+			if filepath.Dir(mainDir) != base || !strings.HasPrefix(filepath.Base(mainDir), fmt.Sprintf("ttv-tui-%d-", mainGen)) {
+				t.Fatalf("main dir = %q, want fallback under %q", mainDir, base)
+			}
+			mainMgr.Stop()
+			if _, err := os.Stat(mainDir); !os.IsNotExist(err) {
+				t.Fatalf("main dir remains after Stop: %v", err)
+			}
+
+			prevMgr := NewPreview(Options{
+				Command:    helperCommand("play"),
+				SocketWait: 5 * time.Second,
+				StopWait:   500 * time.Millisecond,
+			})
+			t.Cleanup(prevMgr.Close)
+			prevGen, err := prevMgr.Start(testTarget("prev"))
+			if err != nil {
+				t.Fatalf("preview Start: %v", err)
+			}
+			waitForState(t, prevMgr.Events(), prevGen, catalog.PlayerStatePlaying, 5*time.Second)
+			prevMgr.mu.Lock()
+			prevDir := prevMgr.session.dir
+			prevMgr.mu.Unlock()
+			if filepath.Dir(prevDir) != base || !strings.HasPrefix(filepath.Base(prevDir), fmt.Sprintf("ttv-tui-preview-%d-", prevGen)) {
+				t.Fatalf("preview dir = %q, want fallback under %q", prevDir, base)
+			}
+			if entries, err := os.ReadDir(shared); err != nil || len(entries) != 0 {
+				t.Fatalf("shared parent %q touched: entries=%v err=%v", shared, entries, err)
+			}
+			prevMgr.Stop()
+			if _, err := os.Stat(prevDir); !os.IsNotExist(err) {
+				t.Fatalf("preview dir remains after Stop: %v", err)
+			}
+		})
+	}
+}
+
+func TestPreviewUsesNormalXDGRuntimeDir(t *testing.T) {
+	skipWithoutSocketFile(t)
+	xdg, err := os.MkdirTemp("/tmp", "xdg-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(xdg) })
+	t.Setenv("XDG_RUNTIME_DIR", xdg)
+
+	mgr := NewPreview(Options{
+		Command:    helperCommand("play"),
+		SocketWait: 5 * time.Second,
+		StopWait:   500 * time.Millisecond,
+	})
+	t.Cleanup(mgr.Close)
+	gen, err := mgr.Start(testTarget("xdg-prev"))
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	waitForState(t, mgr.Events(), gen, catalog.PlayerStatePlaying, 5*time.Second)
+	mgr.mu.Lock()
+	dir := mgr.session.dir
+	mgr.mu.Unlock()
+	wantParent := filepath.Join(xdg, "ttv-tui", previewSubdir)
+	if filepath.Dir(dir) != wantParent {
+		t.Fatalf("preview dir = %q, want under %q", dir, wantParent)
+	}
+	mgr.Stop()
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("preview dir remains after Stop: %v", err)
+	}
 }
