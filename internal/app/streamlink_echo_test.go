@@ -57,6 +57,10 @@ exit 1
 echo "error: mysterious upstream reply" >&2
 exit 1
 `
+	streamlinkQuotedKeyError = `#!/bin/sh
+echo "error: Unable to parse response: 'KeyError: boom'" >&2
+exit 1
+`
 )
 
 // TestTrialSurvivesChannelNameEcho reproduz o achado da auditoria: um canal
@@ -234,6 +238,71 @@ func TestTrialSurvivesInvalidURLWithExceptionName(t *testing.T) {
 			assertTrial(t, b, dataDir, false)
 		})
 	}
+}
+
+func TestTrialIgnoresGenericLinkFailures(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("o streamlink falso é um script sh")
+	}
+
+	runOne := func(t *testing.T, b *playbackBridge, ch catalog.Channel, sel uint64) player.Event {
+		t.Helper()
+		done := make(chan player.Event, 1)
+		go func() {
+			for ev := range b.mgr.Events() {
+				b.observePlayer(ev)
+				if ev.State == catalog.PlayerStateError || ev.State == catalog.PlayerStateEnded {
+					done <- ev
+					return
+				}
+			}
+		}()
+		if msg, ok := b.StartTarget(ui.PlayTarget{Channel: ch}, sel)().(ui.PlayerStatusMsg); !ok || msg.State != catalog.PlayerStateStarting {
+			t.Fatalf("StartTarget = %+v, want starting", msg)
+		}
+		var ev player.Event
+		select {
+		case ev = <-done:
+		case <-time.After(20 * time.Second):
+			t.Fatal("no terminal event")
+		}
+		b.bg.Wait()
+		return ev
+	}
+
+	t.Run("generic link quoted KeyError", func(t *testing.T) {
+		b, dataDir := trialBridgeWithStreamlink(t, streamlinkQuotedKeyError)
+		ev := runOne(t, b, catalog.Channel{URL: "https://example.com/live"}, 1)
+		if ev.Failure == catalog.PlayerFailureStreamlinkBroken {
+			t.Fatalf("quoted KeyError classified as streamlink_broken (line %q)", ev.LastLine)
+		}
+		assertTrial(t, b, dataDir, false)
+	})
+
+	t.Run("generic link traceback does not roll back", func(t *testing.T) {
+		b, dataDir := trialBridgeWithStreamlink(t, streamlinkTraceback)
+		_ = runOne(t, b, catalog.Channel{URL: "https://example.com/live"}, 1)
+		assertTrial(t, b, dataDir, false)
+	})
+
+	t.Run("two generic links unrecognized exit do not roll back", func(t *testing.T) {
+		b, dataDir := trialBridgeWithStreamlink(t, streamlinkUnrecognizedExit)
+		_ = runOne(t, b, catalog.Channel{URL: "https://example.com/a"}, 1)
+		_ = runOne(t, b, catalog.Channel{URL: "https://other.example/b"}, 2)
+		assertTrial(t, b, dataDir, false)
+		if got := components.LoadUpdateState(dataDir).TrialUnrecognizedChannels; len(got) != 0 {
+			t.Fatalf("generic links recorded in TrialUnrecognizedChannels: %v", got)
+		}
+	})
+
+	t.Run("twitch traceback still rolls back", func(t *testing.T) {
+		b, dataDir := trialBridgeWithStreamlink(t, streamlinkTraceback)
+		ev := runOne(t, b, catalog.Channel{Platform: platform.Twitch, Login: "somechannel"}, 1)
+		if ev.Failure != catalog.PlayerFailureStreamlinkBroken {
+			t.Fatalf("failure = %q, want streamlink_broken", ev.Failure)
+		}
+		assertTrial(t, b, dataDir, true)
+	})
 }
 
 // trialBridgeWithStreamlink is onTrialBridge with script as the streamlink of

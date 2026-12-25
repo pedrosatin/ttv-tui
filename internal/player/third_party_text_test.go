@@ -47,6 +47,11 @@ func TestClassifyLineIgnoresThirdPartyText(t *testing.T) {
 		{"exceção em linha de erro", "[plugins.twitch][error] TypeError: 'NoneType' object is not subscriptable", catalog.PlayerFailureStreamlinkBroken},
 		{"warning conta", "[stream.hls][warning] Reloading failed: Unable to open URL: https://x/p.m3u8 (404 Client Error: Not Found for url: https://x/p.m3u8)", catalog.PlayerFailureNetwork},
 		{"offline com eco da exceção no nome", "error: No playable streams found on this URL: https://www.twitch.tv/keyerror", catalog.PlayerFailureOffline},
+		{"exceção citada em aspas simples", "error: Unable to parse response: 'KeyError: foo'", catalog.PlayerFailureNone},
+		{"exceção citada em aspas duplas", `[plugins.example][error] Unexpected reply: "TypeError: bar"`, catalog.PlayerFailureNone},
+		{"exceção citada em corpo JSON", "error: Server returned {'error': 'AttributeError: baz'}", catalog.PlayerFailureNone},
+		{"aviso do filtro da Kick com KeyError", "[plugins.kick][warning] ttv-tui ad filter skipped a playlist (KeyError: 'x')", catalog.PlayerFailureNone},
+		{"aviso do filtro da Kick com PluginError", "[plugins.kick][warning] ttv-tui ad filter skipped a playlist (PluginError: unable to validate)", catalog.PlayerFailureNone},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -255,6 +260,25 @@ func TestEmbeddedAdHoldTextDoesNotOpenInterval(t *testing.T) {
 				t.Fatalf("line %q opened the interval (states %v)", line, states)
 			}
 		}
+	}
+}
+
+func TestAdFilterSkippedWarningDoesNotBlameBuild(t *testing.T) {
+	var notes []string
+	s := &Session{
+		cfg: sessionConfig{
+			Generation: 1,
+			Target:     Target{URL: "https://kick.com/xqc", Label: "kick:xqc"},
+			Note:       func(msg string) { notes = append(notes, msg) },
+		},
+		state: catalog.PlayerStatePlaying,
+	}
+	s.handleLine("[plugins.kick][warning] ttv-tui ad filter skipped a playlist (KeyError: 'x')")
+	if s.failClass != catalog.PlayerFailureNone {
+		t.Fatalf("failClass = %q, want none", s.failClass)
+	}
+	if len(notes) != 1 || !strings.Contains(notes[0], "ad filter skipped a playlist") {
+		t.Fatalf("notes = %v, want warning recorded in notes", notes)
 	}
 }
 

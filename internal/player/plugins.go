@@ -112,12 +112,11 @@ func pluginDirArgs(dir string) []string {
 
 // pluginFallbackMarker opens the warning a sideloaded ttv-tui plugin logs when
 // it cannot extend streamlink's own plugin and steps aside for it.
-const pluginFallbackMarker = "ttv-tui plugin fallback: "
+const (
+	pluginFallbackMarker        = "ttv-tui plugin fallback: "
+	pluginAdFilterSkippedMarker = "ttv-tui ad filter skipped a playlist"
+)
 
-// isPluginFallbackLine reports the whole warning line a ttv-tui plugin logs
-// when it steps aside: "[plugins.<name>][warning] ttv-tui plugin fallback: ...".
-// The video still plays through the built-in plugin, so the line goes to the
-// exit log and is not a failure of the stream or of streamlink.
 func isPluginFallbackLine(line string) bool {
 	rest, ok := strings.CutPrefix(line, "[plugins.")
 	if !ok {
@@ -127,5 +126,6 @@ func isPluginFallbackLine(line string) bool {
 	if !ok || checkPluginName(name) != nil {
 		return false
 	}
-	return strings.HasPrefix(rest, "[warning] "+pluginFallbackMarker)
+	return strings.HasPrefix(rest, "[warning] "+pluginFallbackMarker) ||
+		strings.HasPrefix(rest, "[warning] "+pluginAdFilterSkippedMarker)
 }

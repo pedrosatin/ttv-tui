@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
-
 	"github.com/pedrosatin/ttv-tui/internal/components"
 	"github.com/pedrosatin/ttv-tui/internal/i18n"
+	"github.com/pedrosatin/ttv-tui/internal/platform"
 	"github.com/pedrosatin/ttv-tui/internal/player"
 	"github.com/pedrosatin/ttv-tui/internal/termtext"
 )
@@ -135,13 +137,13 @@ func (b *playbackBridge) observePlayer(ev player.Event) {
 		b.background(func(ctx context.Context) {
 			_ = b.downloader().ConfirmStreamlink(ctx, res.Version)
 		})
-	case ev.State == catalog.PlayerStateError && ev.Failure.BlamesStreamlink() && !confirmed:
+	case ev.State == catalog.PlayerStateError && ev.Failure.BlamesStreamlink() && !confirmed && countsForStreamlinkTrial(ev):
 		// confirmed is set in memory as soon as the version plays, before the
 		// background ConfirmStreamlink reaches the disk: checking it here keeps
 		// a failure right after the first playback from marking a good
 		// version bad.
 		b.rollbackAsync(res.Version)
-	case ev.State == catalog.PlayerStateError && ev.Failure == catalog.PlayerFailureUnrecognizedExit && !confirmed:
+	case ev.State == catalog.PlayerStateError && ev.Failure == catalog.PlayerFailureUnrecognizedExit && !confirmed && countsForStreamlinkTrial(ev):
 		// Login/Identity may be a URL; RecordUnrecognizedExit stores only an
 		// opaque canonical hash (never userinfo or query).
 		channel := ev.Login
@@ -155,6 +157,39 @@ func (b *playbackBridge) observePlayer(ev player.Event) {
 			}
 			b.rollback(ctx, res.Version)
 		})
+	}
+}
+
+func countsForStreamlinkTrial(ev player.Event) bool {
+	rawURL := strings.TrimSpace(ev.Target.URL)
+	if rawURL == "" {
+		login := strings.TrimSpace(ev.Login)
+		if strings.HasPrefix(strings.ToLower(login), "http://") || strings.HasPrefix(strings.ToLower(login), "https://") {
+			rawURL = login
+		} else {
+			if login == "" || !strings.Contains(login, ":") {
+				return true
+			}
+			prefix, _, _ := strings.Cut(login, ":")
+			switch platform.Normalize(prefix) {
+			case platform.Twitch, platform.Kick, platform.YouTube:
+				return true
+			default:
+				return false
+			}
+		}
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "twitch.tv", "www.twitch.tv", "m.twitch.tv",
+		"kick.com", "www.kick.com", "m.kick.com",
+		"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be":
+		return true
+	default:
+		return false
 	}
 }
 
