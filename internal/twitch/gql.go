@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
@@ -156,6 +157,8 @@ const usersByLoginsQuery = `query($logins: [String!]!) {
 
 // maxUsersByLogins is Twitch's documented ceiling for users(logins:).
 const maxUsersByLogins = 100
+
+const maxConcurrentLoginBatches = 4
 
 // GQLConfig configures a GQLSource adapter.
 type GQLConfig struct {
@@ -755,13 +758,16 @@ func (s *GQLSource) ChannelsByLogins(ctx context.Context, logins []string) ([]ca
 		return nil, nil
 	}
 
-	var out []catalog.Channel
-	for batch := range slices.Chunk(unique, maxUsersByLogins) {
+	type batchJob struct {
+		items []catalog.Channel
+		done  bool
+	}
+
+	batches := slices.Collect(slices.Chunk(unique, maxUsersByLogins))
+	if len(batches) == 1 {
 		payload, err := json.Marshal(gqlRequest{
-			Query: usersByLoginsQuery,
-			Variables: map[string]any{
-				"logins": batch,
-			},
+			Query:     usersByLoginsQuery,
+			Variables: map[string]any{"logins": batches[0]},
 		})
 		if err != nil {
 			return nil, &catalog.Error{
@@ -771,12 +777,83 @@ func (s *GQLSource) ChannelsByLogins(ctx context.Context, logins []string) ([]ca
 				Err:      fmt.Errorf("encode graphql request: %w", err),
 			}
 		}
-
 		res, reqErr := executeWithRetry(s, ctx, op, payload, s.parseUsersByLoginsResponse)
 		if reqErr != nil {
 			return nil, reqErr
 		}
-		out = append(out, res.Items...)
+		return res.Items, nil
+	}
+
+	jobs := make([]batchJob, len(batches))
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var firstErr atomic.Pointer[catalog.Error]
+	sem := make(chan struct{}, maxConcurrentLoginBatches)
+	var wg sync.WaitGroup
+	for i, batch := range batches {
+		wg.Add(1)
+		go func(i int, batch []string) {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-sem }()
+
+			payload, err := json.Marshal(gqlRequest{
+				Query:     usersByLoginsQuery,
+				Variables: map[string]any{"logins": batch},
+			})
+			if err != nil {
+				cerr := &catalog.Error{
+					Platform: platform.Twitch,
+					Kind:     catalog.Contrato,
+					Op:       op,
+					Err:      fmt.Errorf("encode graphql request: %w", err),
+				}
+				firstErr.CompareAndSwap(nil, cerr)
+				cancel()
+				return
+			}
+			res, reqErr := executeWithRetry(s, ctx, op, payload, s.parseUsersByLoginsResponse)
+			if reqErr != nil {
+				firstErr.CompareAndSwap(nil, reqErr)
+				cancel()
+				return
+			}
+			jobs[i].items = res.Items
+			jobs[i].done = true
+		}(i, batch)
+	}
+	wg.Wait()
+
+	if err := firstErr.Load(); err != nil {
+		return nil, err
+	}
+	for _, job := range jobs {
+		if job.done {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, &catalog.Error{
+				Platform: platform.Twitch,
+				Kind:     catalog.Rede,
+				Op:       op,
+				Err:      fmt.Errorf("context canceled before request: %w", err),
+			}
+		}
+		return nil, &catalog.Error{
+			Platform: platform.Twitch,
+			Kind:     catalog.Rede,
+			Op:       op,
+			Err:      errors.New("login batch did not complete"),
+		}
+	}
+	out := make([]catalog.Channel, 0, len(unique))
+	for _, job := range jobs {
+		out = append(out, job.items...)
 	}
 	return out, nil
 }
