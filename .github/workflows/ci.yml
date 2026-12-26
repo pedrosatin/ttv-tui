@@ -129,6 +129,8 @@ jobs:
     env:
       TMPDIR: /tmp
       XDG_RUNTIME_DIR: /tmp
+      # Mesma lista do job Race detector: no push esses pacotes saem daqui e
+      # rodam só com -race no job paralelo, para a parede ser o max e não a soma.
       RACE_PACKAGES: ./internal/player ./internal/chat ./internal/kick ./internal/ui ./internal/store
     steps:
       - name: Checkout repository
@@ -148,10 +150,9 @@ jobs:
       - name: Build packages
         run: go build ./...
 
-      # No PR, uma única passagem sem o detector, que é o passo mais lento. Na
-      # main, na semanal e no dispatch, os pacotes de RACE_PACKAGES rodam só sob
-      # -race (nenhum teste deles tem a tag `!race`) e os demais sem ele.
-      # test-json.sh registra a duração de cada pacote.
+      # No PR, uma única passagem sem o detector. Na main/semanal/dispatch os
+      # pacotes de RACE_PACKAGES ficam no job Race detector (paralelo); aqui só
+      # o restante. test-json.sh registra a duração de cada pacote.
       - name: Run tests
         if: github.event_name == 'pull_request'
         run: .github/scripts/test-json.sh all -count=1 ./...
@@ -168,12 +169,6 @@ jobs:
           mapfile -t packages <<< "$list"
           .github/scripts/test-json.sh common -count=1 "${packages[@]}"
 
-      - name: Run race detector on concurrent packages
-        if: github.event_name != 'pull_request'
-        run: |
-          read -ra race <<< "$RACE_PACKAGES"
-          .github/scripts/test-json.sh race -race -count=1 "${race[@]}"
-
       - name: Check Linux installer offline
         run: |
           shellcheck packaging/install.sh packaging/install_test.sh .github/scripts/test-json.sh
@@ -187,6 +182,38 @@ jobs:
           $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'packaging/install.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
           if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+
+  # -race continua em todo push/main/semanal/dispatch; só sai da série do
+  # Build & Test para não somar 87 s de detector aos 16 s dos outros pacotes.
+  ci-race:
+    name: Race detector
+    if: github.event.pull_request.draft != true && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TMPDIR: /tmp
+      XDG_RUNTIME_DIR: /tmp
+      RACE_PACKAGES: ./internal/player ./internal/chat ./internal/kick ./internal/ui ./internal/store
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: true
+          # Chave distinta do Build & Test: os dois jobs salvam em paralelo.
+          cache-dependency-path: |
+            go.sum
+            .github/workflows/ci.yml
+
+      - name: Run race detector on concurrent packages
+        run: |
+          read -ra race <<< "$RACE_PACKAGES"
+          .github/scripts/test-json.sh race -race -count=1 "${race[@]}"
 
   # Separado dos testes para os dois fecharem cedo.
   static:
