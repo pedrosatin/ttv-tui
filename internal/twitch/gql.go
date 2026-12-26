@@ -158,7 +158,6 @@ const usersByLoginsQuery = `query($logins: [String!]!) {
 // maxUsersByLogins is Twitch's documented ceiling for users(logins:).
 const maxUsersByLogins = 100
 
-// Twitch GQL rate-limits concurrent users(logins:) bursts; keep a small cap.
 const maxConcurrentLoginBatches = 4
 
 // GQLConfig configures a GQLSource adapter.
