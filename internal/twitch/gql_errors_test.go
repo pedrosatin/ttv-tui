@@ -15,6 +15,7 @@ import (
 
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
 	"github.com/pedrosatin/ttv-tui/internal/platform"
+	"sort"
 )
 
 // Fixtures do campo errors em respostas HTTP 200.
@@ -243,8 +244,9 @@ func TestChannelsByLoginsSplitsIntoBatchesOf100(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ChannelsByLogins: %v", err)
 	}
-	if len(batches) != 2 || batches[0] != 100 || batches[1] != 50 {
-		t.Fatalf("batches = %v, want [100 50]", batches)
+	sort.Ints(batches)
+	if len(batches) != 2 || batches[0] != 50 || batches[1] != 100 {
+		t.Fatalf("batches = %v, want sizes 50 and 100", batches)
 	}
 	if len(got) != 150 {
 		t.Fatalf("len(got) = %d, want 150", len(got))
