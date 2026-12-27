@@ -101,6 +101,9 @@ func (m Model) blockingStatusLead() (statusLead, bool) {
 		// Ctrl+C hint outranks filter/search prompts so every mode shows it.
 		return statusLead{primary: m.notices.ctrlC}, true
 	case m.list.hardErr():
+		if m.notices.corrupt != "" {
+			return statusLead{primary: m.notices.corrupt, tone: toneWarning}, true
+		}
 		return statusLead{primary: m.listErrorAction(), tone: toneError, detail: m.listErrorDetail()}, true
 	case m.player.qualityMenu.open:
 		return statusLead{primary: m.t("quality.status_open")}, true

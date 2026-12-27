@@ -598,3 +598,16 @@ func TestStatusStringsExistInBothCatalogs(t *testing.T) {
 		}
 	}
 }
+
+func TestCorruptNoticeSurvivesStartupListError(t *testing.T) {
+	m := statusTestModel(t, i18n.LangEN, 80)
+	m.list.err = errors.New("offline")
+	m.notices.corrupt = m.t("store.corrupt_notice")
+	if bar := ansi.Strip(m.StatusBar()); !strings.Contains(bar, "State file corrupted") {
+		t.Fatalf("startup warning hidden: %s", bar)
+	}
+	m.clearKeyNotices()
+	if !strings.Contains(ansi.Strip(m.StatusBar()), m.listErrorAction()) {
+		t.Fatal("missing list error after dismissing warning")
+	}
+}

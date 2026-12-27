@@ -4,6 +4,7 @@ package doctor
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -81,6 +82,10 @@ func Run(out io.Writer, opts Options) int {
 	token := cat.T("doctor.no")
 	if cfgErr != nil || path == "" {
 		token = cat.T("doctor.unreadable")
+		var parseErr *config.ParseError
+		if errors.As(cfgErr, &parseErr) {
+			token += " (" + cat.T("doctor.invalid_toml") + ")"
+		}
 		code = 1
 	} else if cfg.HasToken() {
 		token = cat.T("doctor.yes")
