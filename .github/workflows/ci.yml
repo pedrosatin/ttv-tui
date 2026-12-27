@@ -131,7 +131,7 @@ jobs:
       XDG_RUNTIME_DIR: /tmp
       # Mesma lista do job Race detector: no push esses pacotes saem daqui e
       # rodam só com -race no job paralelo, para a parede ser o max e não a soma.
-      RACE_PACKAGES: ./internal/player ./internal/chat ./internal/kick ./internal/ui ./internal/store
+      RACE_PACKAGES: ./internal/player ./internal/chat ./internal/kick ./internal/ui ./internal/store ./internal/twitch
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -162,7 +162,7 @@ jobs:
         run: |
           read -ra race <<< "$RACE_PACKAGES"
           # Fora do <(...): uma falha do go list aqui encerra o passo, em vez de
-          # deixar a exclusão vazia e rodar os cinco pacotes de novo.
+          # deixar a exclusão vazia e rodar esses pacotes de novo.
           exclude=$(go list "${race[@]}")
           list=$(go list ./... | grep -vxFf <(printf '%s\n' "$exclude"))
           test -n "$list"
@@ -193,7 +193,7 @@ jobs:
     env:
       TMPDIR: /tmp
       XDG_RUNTIME_DIR: /tmp
-      RACE_PACKAGES: ./internal/player ./internal/chat ./internal/kick ./internal/ui ./internal/store
+      RACE_PACKAGES: ./internal/player ./internal/chat ./internal/kick ./internal/ui ./internal/store ./internal/twitch
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
