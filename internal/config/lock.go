@@ -11,8 +11,12 @@ import (
 var configFileMu sync.Mutex
 
 func lockConfig(path string) (func() error, error) {
+	target, err := saveTarget(path)
+	if err != nil {
+		return nil, err
+	}
 	configFileMu.Lock()
-	release, err := filelock.Lock(path)
+	release, err := filelock.Lock(target)
 	if err != nil {
 		configFileMu.Unlock()
 		return nil, err
