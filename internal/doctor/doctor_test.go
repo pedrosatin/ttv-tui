@@ -165,6 +165,9 @@ func TestMalformedConfigDoesNotLeak(t *testing.T) {
 	if !strings.Contains(out.String(), "Token configured: unreadable") {
 		t.Fatal("missing config error")
 	}
+	if !strings.Contains(out.String(), "TOML") {
+		t.Fatal("missing TOML diagnostic")
+	}
 }
 
 func TestRegistryFinishedSessionIsPending(t *testing.T) {

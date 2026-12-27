@@ -384,6 +384,7 @@
   "doctor.yes": "SIM",
   "doctor.no": "NÃO",
   "doctor.unavailable": "indisponível",
+  "doctor.invalid_toml": "configuração TOML inválida",
   "doctor.unreadable": "não foi possível ler",
   "doctor.registry": "Registros do player",
   "doctor.clean": "limpo (sem registros pendentes)",

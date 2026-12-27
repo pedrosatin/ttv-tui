@@ -384,6 +384,7 @@
   "doctor.yes": "YES",
   "doctor.no": "NO",
   "doctor.unavailable": "unavailable",
+  "doctor.invalid_toml": "invalid TOML configuration",
   "doctor.unreadable": "unreadable",
   "doctor.registry": "Player records",
   "doctor.clean": "clean (no pending records)",
