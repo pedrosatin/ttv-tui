@@ -7,7 +7,7 @@
 # com os hashes SHA-256 do arquivo checksums.txt publicado no release do GitHub.
 
 pkgname=ttv-tui-bin
-pkgver=0.12.1
+pkgver=0.12.2
 pkgrel=1
 pkgdesc="Twitch no terminal: navegue por categorias, assista canais e converse no chat"
 arch=('x86_64' 'aarch64')
@@ -26,9 +26,9 @@ source_x86_64=("${url}/releases/download/v${pkgver}/ttv-tui_${pkgver}_linux_amd6
                "${url}/releases/download/v${pkgver}/ttv-tui-window_${pkgver}_linux_amd64.tar.gz")
 source_aarch64=("${url}/releases/download/v${pkgver}/ttv-tui_${pkgver}_linux_arm64.tar.gz")
 
-sha256sums_x86_64=('3d87df8b77012f11479639cce966ebeb4a6b63b5425334e25fff46695d64ee78'
-                   '9276f9fc65170a9020a8c98db2dbcb86b267d5edd3ee256b94231cb348802059')
-sha256sums_aarch64=('93df46fef97fe2038762c2d919ed5e8d251b8b9487e999a3dbc967b0451bf365')
+sha256sums_x86_64=('f4cbf002bd0e936770506eb0586ceccd6d7e867623368a00fb8c81433a0af05f'
+                   'b41bedb5c0cabcc5ac05a1194eae838a9608efbc9630e0084619a032623d99bb')
+sha256sums_aarch64=('593c38672d544ec867701bec5f3e24470a6a6c034b8ed8f37eb0e44e3baf4a21')
 
 package() {
   install -Dm755 "${srcdir}/ttv-tui" "${pkgdir}/usr/bin/ttv-tui"
