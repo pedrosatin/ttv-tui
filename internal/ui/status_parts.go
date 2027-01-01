@@ -48,7 +48,7 @@ func (m Model) statusParts() statusContent {
 	// A "connected" line only repeats the channel of the lead, so the title goes first.
 	if c.title = m.streamTitle(); c.title != "" && c.tone != toneError {
 		at := len(c.extra)
-		if chatStatus != "" && channelInPrimary && m.chat.panel.state == catalog.ChatStateConnected {
+		if chatStatus != "" && channelInPrimary && m.chat.panel.state == catalog.ChatStateConnected && !m.chat.showsAnonymous() {
 			at--
 		}
 		c.extra = slices.Insert(c.extra, at, c.title)
@@ -71,7 +71,7 @@ func (m Model) statusParts() statusContent {
 
 func (m Model) streamTitle() string {
 	ch := m.list.selectedChannel
-	if ch == nil || ch.Title == nil || !m.isMainChannel(*ch) {
+	if ch == nil || ch.Title == nil || m.previewOpen() || !m.isMainChannel(*ch) {
 		return ""
 	}
 	return visibleOrEmpty(sanitizeScreenText(strings.TrimSpace(*ch.Title)))

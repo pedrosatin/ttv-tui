@@ -453,7 +453,7 @@ func (m Model) fitStatusParts(parts []string, room int, elastic string) ([]strin
 		// Channel name outranks remaining parts: try the short "#login" form
 		// before cutting or giving up.
 		cut := s
-		if ref := m.chatChannelRef(); ref != "" && strings.Contains(s, ref) {
+		if ref := m.chatChannelRef(); ref != "" && s != elastic && strings.Contains(s, ref) {
 			if ansi.StringWidth(ref) <= room {
 				return append(shown, ref), 0, false
 			}
