@@ -441,6 +441,7 @@ var classicKeysAt6b74874 = map[actionID][]string{
 // classicKeysAdded são as ações que o classic ganhou depois de 6b74874, com as
 // teclas delas. Nenhuma toca as teclas antigas.
 var classicKeysAdded = map[actionID][]string{
+	actGoLive:        {"v"},
 	actForgetRecent:  {"x"},
 	actClearRecents:  {"X"},
 	actConfirm:       {"y"},

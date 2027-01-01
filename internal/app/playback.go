@@ -534,6 +534,7 @@ func mapPlayerEvent(ev player.Event) ui.PlayerStatusMsg {
 		Login:        ev.Login,
 		LastLine:     ev.LastLine,
 		BreakElapsed: ev.BreakElapsed,
+		AdHold:       ev.AdHold,
 		Volume:       ev.Volume,
 		Muted:        ev.Muted,
 		Failure:      ev.Failure,

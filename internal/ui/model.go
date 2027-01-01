@@ -389,14 +389,17 @@ type playbackState struct {
 	gen uint64
 	// selection numbers the Starts asked for (channel chosen, r). awaiting is
 	// the one whose reply the UI waits for during a switch, 0 when none.
-	selection    uint64
-	awaiting     uint64
-	state        catalog.PlayerState
-	login        string
-	target       PlayTarget
-	lastLine     string
-	infoLine     string
-	failure      catalog.PlayerFailure
+	selection uint64
+	awaiting  uint64
+	state     catalog.PlayerState
+	login     string
+	target    PlayTarget
+	lastLine  string
+	infoLine  string
+	failure   catalog.PlayerFailure
+	// behind outlasts the pause: resuming plays on from where it stopped.
+	behind       bool
+	adHold       bool
 	breakElapsed time.Duration
 	volume       int
 	muted        bool

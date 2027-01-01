@@ -28,6 +28,7 @@ type PlayerStatusMsg struct {
 	Login        string
 	LastLine     string
 	BreakElapsed time.Duration
+	AdHold       bool
 	Volume       int
 	// Muted is the player's mute; the bar shows it in place of the volume.
 	Muted bool
@@ -299,6 +300,7 @@ func (m Model) retryPlayback() (tea.Model, tea.Cmd) {
 	m.player.failure = catalog.PlayerFailureNone
 	m.player.lastLine = ""
 	m.player.breakElapsed = 0
+	m.player.behind = false
 	m.player.selection++
 	m.player.awaiting = m.player.selection
 	m.player.stopAfterStart = false

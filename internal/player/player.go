@@ -47,7 +47,9 @@ type Event struct {
 	Login        string
 	LastLine     string
 	BreakElapsed time.Duration
-	Reason       EndReason
+	// AdHold is true through an ad interval, also while the state is paused.
+	AdHold bool
+	Reason EndReason
 	// Volume is the last known mpv volume in 0..100 for this generation.
 	Volume int
 	// Muted is mpv's mute as last known for this generation.

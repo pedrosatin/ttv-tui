@@ -211,6 +211,7 @@ You can send messages only on Twitch, and only with a token. Before you use `log
 | `Space` | Preview the highlighted channel when the list is focused; pause or resume when the chat is focused |
 | `+` `-` | Volume up or down by 5% |
 | `m` | Mute or unmute; the status bar shows `muted` in place of the volume |
+| `v` | Go back to live after a pause: reopens the stream, which takes a few seconds |
 | `Q` | Choose the video quality of the stream playing; only the video restarts |
 | `Ctrl+X` | Stop the video and stay in the app |
 | `Ctrl+W w` | Cycle layouts: split (list + chat), chat, list, focus (no panel) |

@@ -69,6 +69,7 @@ const (
 	actCancelConfirm  actionID = "action.cancel_confirm"
 	actQuickOpen      actionID = "action.quick_open"
 	actQuality        actionID = "action.quality"
+	actGoLive         actionID = "action.go_live"
 )
 
 // keyMode é um contexto de despacho. Uma tecla pode disparar ações diferentes em
@@ -312,6 +313,7 @@ func classicActions() []action {
 		// m liga e desliga o mudo, como no mpv e no player da Twitch.
 		{ID: actMute, Modes: []keyMode{modeNormal}, Section: sectionVideo, Default: []string{"m"}},
 		{ID: actStopVideo, Modes: []keyMode{modeGlobal}, Section: sectionVideo, Default: []string{"ctrl+x"}},
+		{ID: actGoLive, Modes: []keyMode{modeNormal}, Section: sectionVideo, Default: []string{"v"}},
 		// r tenta de novo o vídeo que falhou; sem ele, a lista.
 		{ID: actRetry, Modes: []keyMode{modeNormal}, Section: sectionVideo, Default: []string{"r"}},
 		// Q abre o menu de qualidade do vídeo que toca; no menu, fecha.
@@ -351,6 +353,10 @@ func classicActions() []action {
 			a.Footer = []footerUse{
 				{Mode: footOverlay, Priority: 4, Text: "footer.opacity", Pair: actChatLessOpaque},
 				{Mode: footOverlayChat, Priority: 4, Text: "footer.opacity", Pair: actChatLessOpaque},
+			}
+		case actGoLive:
+			for _, mode := range []footerMode{footList, footChat, footFocus, footOverlay, footOverlayChat} {
+				a.Footer = append(a.Footer, footerUse{Mode: mode, Text: "footer.go_live", Behind: true})
 			}
 		case actEnd:
 			a.Footer = []footerUse{{Mode: footOverlayChat, Priority: 1, Text: "footer.live", Paused: true}}

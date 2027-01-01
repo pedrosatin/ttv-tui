@@ -220,6 +220,7 @@ func (m Model) applyChannelSelected(msg ChannelSelectedMsg) (tea.Model, tea.Cmd)
 		m.player.lastLine = ""
 		m.player.failure = catalog.PlayerFailureNone
 		m.player.breakElapsed = 0
+		m.player.behind = false
 		m.player.selection++
 		m.player.awaiting = m.player.selection
 		m.player.stopAfterStart = false
@@ -325,7 +326,9 @@ func (m Model) applyPlayerStatus(msg PlayerStatusMsg) (tea.Model, tea.Cmd) {
 	m.setPlayerState(msg)
 	m.setPlayerFailure(msg)
 	m.player.breakElapsed = msg.BreakElapsed
+	m.player.adHold = msg.AdHold
 	m.warnPlayerDegraded(msg)
+	m.player.behind = msg.State == catalog.PlayerStatePaused || m.player.behind && msg.State != catalog.PlayerStateStarting
 	if msg.State == catalog.PlayerStatePlaying && !m.player.windowNotified && m.hosted.host == nil {
 		// mpv opens its own window; someone new to the app may not notice it.
 		m.player.windowNotified = true
