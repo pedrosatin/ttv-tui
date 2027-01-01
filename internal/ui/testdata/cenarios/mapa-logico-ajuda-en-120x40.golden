@@ -1,5 +1,4 @@
 === Keyboard Shortcuts ===
-  Writing in the chat:
     Enter             Send the message
     Tab               Go to the list and keep the draft
     Esc               Stop writing and keep the draft
@@ -12,6 +11,7 @@
   -/_                 Turn the volume down
   m                   Mute or unmute the sound
   Ctrl+X              Stop the video
+  v                   Go back to live by reopening the channel video
   r                   Retry the video that failed or, without one, the list
   Q                   Choose the quality of the video playing
 ── Window and layout ──
@@ -36,5 +36,5 @@
   No color: NO_COLOR disables color · symbols ▸ ★ ● ▶ ‖ ✖ ! still show state
   Colors: green = ●/[live] and viewers · yellow = pause and ★ favorite/pinned · cyan = focus · red = error/[offline] ·
     magenta = system · mention with underline
-Window and layout · section 6 of 7 · Tab/→ next · / filter                                                       105/105
+Window and layout · section 6 of 7 · Tab/→ next · / filter                                                       106/106
  ttv-tui | [en] Ready                                                                            | ? help · Ctrl+Q quit

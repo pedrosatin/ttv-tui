@@ -175,6 +175,7 @@ var allowedExceptions = map[string]bool{
 	"i":             true,
 	"y":             true,
 	"x":             true,
+	"v":             true,
 	"X":             true,
 	"n":             true,
 	"m":             true,

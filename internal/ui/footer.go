@@ -37,6 +37,8 @@ type footerUse struct {
 	Text     string
 	Pair     actionID
 	Paused   bool
+	// Behind: a dica só aparece com o vídeo atrás do ao vivo, depois de pausar.
+	Behind bool
 	// ListHidden: a dica só aparece com a lista escondida.
 	ListHidden bool
 	// CatalogBelow: a dica só aparece na tela inicial com a primeira categoria
@@ -88,7 +90,7 @@ func (m Model) Footer() string {
 	var hints []hint
 	for _, a := range m.keys.actions {
 		for _, use := range a.Footer {
-			if use.Mode != m.footerMode() || a.ID == actSwitchPlatform && len(m.catalogs) < 2 || use.Paused && m.ChatFollowLive() || m.overlayListHint(a.ID, use) || use.CatalogBelow && !m.liveCatalogBelow() {
+			if use.Mode != m.footerMode() || a.ID == actSwitchPlatform && len(m.catalogs) < 2 || use.Paused && m.ChatFollowLive() || use.Behind && (!m.player.behind || !m.player.canReopenLive()) || m.overlayListHint(a.ID, use) || use.CatalogBelow && !m.liveCatalogBelow() {
 				continue
 			}
 			label := m.footerLabel(a.ID, use.Pair)
