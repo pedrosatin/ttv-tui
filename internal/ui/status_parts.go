@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/pedrosatin/ttv-tui/internal/catalog"
@@ -44,6 +45,14 @@ func (m Model) statusParts() statusContent {
 	}
 
 	c.extra = appendStatusContext(c.extra, chatStatus, channelInPrimary, lead.context)
+	// A "connected" line only repeats the channel of the lead, so the title goes first.
+	if c.title = m.streamTitle(); c.title != "" && c.tone != toneError {
+		at := len(c.extra)
+		if chatStatus != "" && channelInPrimary && m.chat.panel.state == catalog.ChatStateConnected && !m.chat.showsAnonymous() {
+			at--
+		}
+		c.extra = slices.Insert(c.extra, at, c.title)
+	}
 	c.extra = m.appendPlayerInfo(c.extra)
 	// The list header already names the platform. On the default platform the
 	// bar repeats it in the room the rest leaves. On another one it is news: it
@@ -58,6 +67,14 @@ func (m Model) statusParts() statusContent {
 	}
 	c.primary = primary
 	return c
+}
+
+func (m Model) streamTitle() string {
+	ch := m.list.selectedChannel
+	if ch == nil || ch.Title == nil || m.previewOpen() || !m.isMainChannel(*ch) {
+		return ""
+	}
+	return visibleOrEmpty(sanitizeScreenText(strings.TrimSpace(*ch.Title)))
 }
 
 // statusLead picks the lead by priority: what blocks the screen, one-shot
