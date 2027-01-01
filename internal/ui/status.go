@@ -146,7 +146,8 @@ type statusContent struct {
 	// detail is the technical line after the message, the first thing to drop.
 	detail string
 	// hint follows the detail: how to fix the problem, dropped before the detail.
-	hint string
+	hint  string
+	title string
 }
 
 // softStatusPrimary reports states whose lead message may yield to a connected
@@ -388,6 +389,7 @@ func (m Model) StatusBar() string {
 	if c.hint != "" {
 		rest = append(rest, sanitizeScreenText(c.hint))
 	}
+	c.title = sanitizeScreenText(c.title)
 	primary := c.primary
 	var shown []string
 	if m.width <= 0 {
@@ -399,9 +401,9 @@ func (m Model) StatusBar() string {
 		} else {
 			room -= ansi.StringWidth(primary)
 			var complete bool
-			shown, room, complete = m.fitStatusParts(essentials(chosen), room)
+			shown, room, complete = m.fitStatusParts(essentials(chosen), room, "")
 			if complete {
-				more, _, _ := m.fitStatusParts(rest, room)
+				more, _, _ := m.fitStatusParts(rest, room, c.title)
 				shown = append(shown, more...)
 			}
 		}
@@ -438,7 +440,7 @@ func renderStatusRuns(tone statusTone, left, primary, tail string) string {
 // fitStatusParts takes parts in order until one does not fit in room, the columns
 // left after the lead. It returns what fit and, when every part made it, the room
 // still free.
-func (m Model) fitStatusParts(parts []string, room int) ([]string, int, bool) {
+func (m Model) fitStatusParts(parts []string, room int, elastic string) ([]string, int, bool) {
 	sepWidth := ansi.StringWidth(statusSep)
 	var shown []string
 	for i, s := range parts {
@@ -459,8 +461,12 @@ func (m Model) fitStatusParts(parts []string, room int) ([]string, int, bool) {
 		}
 		// Only the last part may be cut, and only when enough of it survives to
 		// be read; a stub like "vo…" helps nobody.
-		if i == len(parts)-1 && room >= minSecondaryCut {
+		if (i == len(parts)-1 || (elastic != "" && s == elastic)) && room >= minSecondaryCut {
 			return append(shown, TruncateVisual(cut, room)), 0, false
+		}
+		if elastic != "" && s == elastic {
+			room += sepWidth
+			continue
 		}
 		return shown, 0, false
 	}
