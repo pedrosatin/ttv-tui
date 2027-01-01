@@ -28,6 +28,7 @@ type PlayerStatusMsg struct {
 	Login        string
 	LastLine     string
 	BreakElapsed time.Duration
+	AdHold       bool
 	Volume       int
 	// Muted is the player's mute; the bar shows it in place of the volume.
 	Muted bool

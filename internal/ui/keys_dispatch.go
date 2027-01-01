@@ -390,9 +390,14 @@ func (m Model) handlePlayerKey(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	return m, nil, false
 }
 
+// canReopenLive is false during an ad, which a new session would only restart.
+func (p playbackState) canReopenLive() bool {
+	return !p.adHold && (p.state == catalog.PlayerStatePlaying || p.state == catalog.PlayerStatePaused)
+}
+
 // keyReopenLive reopens the stream, the one way back to the live edge: the pipe from streamlink does not seek.
 func (m Model) keyReopenLive() (tea.Model, tea.Cmd) {
-	if m.playback == nil || m.player.state != catalog.PlayerStatePlaying && m.player.state != catalog.PlayerStatePaused {
+	if m.playback == nil || !m.player.canReopenLive() {
 		return m, nil
 	}
 	var closing tea.Cmd

@@ -90,7 +90,7 @@ func (m Model) Footer() string {
 	var hints []hint
 	for _, a := range m.keys.actions {
 		for _, use := range a.Footer {
-			if use.Mode != m.footerMode() || a.ID == actSwitchPlatform && len(m.catalogs) < 2 || use.Paused && m.ChatFollowLive() || use.Behind && !m.player.behind || m.overlayListHint(a.ID, use) || use.CatalogBelow && !m.liveCatalogBelow() {
+			if use.Mode != m.footerMode() || a.ID == actSwitchPlatform && len(m.catalogs) < 2 || use.Paused && m.ChatFollowLive() || use.Behind && (!m.player.behind || !m.player.canReopenLive()) || m.overlayListHint(a.ID, use) || use.CatalogBelow && !m.liveCatalogBelow() {
 				continue
 			}
 			label := m.footerLabel(a.ID, use.Pair)

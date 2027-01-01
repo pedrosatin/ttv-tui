@@ -33,3 +33,19 @@ func TestCenarioVoltarAoVivo(t *testing.T) {
 		return m
 	})
 }
+
+func TestVoltarAoVivoNaoAgeNoAnuncioNemSemVideo(t *testing.T) {
+	m, w := newScenario(t, 120, 24)
+	m = play(t, m, "enter enter")
+	for _, msg := range []PlayerStatusMsg{
+		{State: catalog.PlayerStatePaused, AdHold: true},
+		{State: catalog.PlayerStateBreak, AdHold: true},
+		{State: catalog.PlayerStateEnded},
+	} {
+		msg.Generation, msg.Login = m.PlayerGeneration(), "gaules"
+		m = play(t, feed(t, m, msg), "v")
+		if len(w.playback.started) != 1 || strings.Contains(m.Footer(), "voltar ao vivo") {
+			t.Fatalf("%s: abriu %q, rodapé %q", msg.State, w.playback.started, m.Footer())
+		}
+	}
+}

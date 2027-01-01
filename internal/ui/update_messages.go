@@ -326,6 +326,7 @@ func (m Model) applyPlayerStatus(msg PlayerStatusMsg) (tea.Model, tea.Cmd) {
 	m.setPlayerState(msg)
 	m.setPlayerFailure(msg)
 	m.player.breakElapsed = msg.BreakElapsed
+	m.player.adHold = msg.AdHold
 	m.warnPlayerDegraded(msg)
 	m.player.behind = msg.State == catalog.PlayerStatePaused || m.player.behind && msg.State != catalog.PlayerStateStarting
 	if msg.State == catalog.PlayerStatePlaying && !m.player.windowNotified && m.hosted.host == nil {

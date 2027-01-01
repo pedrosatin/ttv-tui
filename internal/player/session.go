@@ -801,6 +801,7 @@ func (s *Session) emitStatusLocked() {
 		LastLine:   s.lastLine,
 		Volume:     s.volume,
 		Muted:      s.muted,
+		AdHold:     s.adHold,
 		Streams:    slices.Clone(s.streams),
 		Stream:     s.stream,
 	}
@@ -1087,6 +1088,7 @@ func (s *Session) startAdHold() {
 	s.breakAt = time.Now()
 	s.resumeTo = s.state
 	if s.state == catalog.PlayerStatePaused {
+		s.emitStatusLocked()
 		s.mu.Unlock()
 		return
 	}
@@ -1107,6 +1109,9 @@ func (s *Session) endAdHold() {
 	s.breakAt = time.Time{}
 	target := s.resumeTo
 	inBreak := s.state == catalog.PlayerStateBreak
+	if s.state == catalog.PlayerStatePaused {
+		s.emitStatusLocked()
+	}
 	s.mu.Unlock()
 	if !inBreak {
 		return
@@ -1158,6 +1163,7 @@ func (s *Session) transition(state catalog.PlayerState, reason EndReason, lastLi
 		Reason:     reason,
 		Volume:     s.volume,
 		Muted:      s.muted,
+		AdHold:     s.adHold,
 	}
 	if state == catalog.PlayerStateError {
 		if s.failClass != catalog.PlayerFailureNone {

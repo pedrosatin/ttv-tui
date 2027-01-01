@@ -399,6 +399,7 @@ type playbackState struct {
 	failure   catalog.PlayerFailure
 	// behind outlasts the pause: resuming plays on from where it stopped.
 	behind       bool
+	adHold       bool
 	breakElapsed time.Duration
 	volume       int
 	muted        bool
