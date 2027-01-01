@@ -283,7 +283,8 @@ func classicActions() []action {
 		{ID: actConfirm, Modes: []keyMode{modeConfirm}, Section: sectionNav, Context: ctxConfirm, Default: []string{"y"}},
 		{ID: actCancelConfirm, Modes: []keyMode{modeConfirm}, Section: sectionNav, Context: ctxConfirm, Default: []string{"esc", "n"}},
 
-		{ID: actFilter, Modes: []keyMode{modeNormal}, Section: sectionSearch, Default: []string{"/"}},
+		{ID: actFilter, Modes: []keyMode{modeNormal, modeHelp}, Section: sectionSearch, Default: []string{"/"},
+			Also: []helpUse{{sectionGlobal, ctxHelp, "help.use.help_filter"}}},
 		// Ctrl+F é a tecla da busca; Ctrl+S, um apelido. O modo raw desliga o
 		// controle de fluxo, e o terminal entrega o Ctrl+S em vez de pausar a saída.
 		{ID: actSearch, Modes: []keyMode{modeNormal, modeSearch, modeFilter}, Section: sectionSearch, Default: []string{"ctrl+f", "ctrl+s"},

@@ -1,0 +1,24 @@
+=== Atalhos de Teclado ===
+── Global ──
+  Ctrl+Q              Sai do app
+  Ctrl+C              Explica como sair, sem sair
+  ?                   Abre e fecha a ajuda
+  F1                  Abre e fecha a ajuda, até digitando
+  Na ajuda:
+    q Esc             Fecha a ajuda
+    Tab/→             Vai à próxima seção da ajuda
+    Shift+Tab/←       Volta à seção anterior da ajuda
+    ↑/k ↓/j           Rola uma linha
+    PgUp PgDn         Rola uma página
+    Home End/G        Vai ao começo ou ao fim
+    /                 Filtra a ajuda; Enter mantém o resultado, Esc limpa
+── Navegação ──
+  ↑/k                 Sobe na lista, no chat, no menu ou na ajuda
+  ↓/j                 Desce na lista, no chat, no menu ou na ajuda
+  PgUp                Sobe uma página
+  PgDn                Desce uma página
+  Home/g g            Vai ao topo
+  End/G               Vai ao fim; no chat, volta ao vivo
+  Enter               Abre o item destacado
+Global · seção 1 de 7 · Tab/→ próxima · / filtra                          21/108
+ ttv-tui | [pt-BR] Pronto                               | ? ajuda · Ctrl+Q sair

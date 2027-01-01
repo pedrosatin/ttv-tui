@@ -215,7 +215,7 @@ You can send messages only on Twitch, and only with a token. Before you use `log
 | `Ctrl+X` | Stop the video and stay in the app |
 | `Ctrl+W w` | Cycle layouts: split (list + chat), chat, list, focus (no panel) |
 | `Ctrl+W h` / `Ctrl+W l` | Show or hide the left / right panel: the list and the chat, until `Ctrl+W x` swaps them |
-| `?` or `F1` | Show or hide the shortcut help. It opens at the section you are using; `Tab` / `→` and `Shift+Tab` / `←` move between sections |
+| `?` or `F1` | Show or hide the shortcut help. It opens at the section you are using; `Tab` / `→` and `Shift+Tab` / `←` move between sections. `/` filters the shortcuts by key or text |
 | `Ctrl+Q` | Quit |
 
 With focus on the message, the search or the filter, what you type stays in the field: `Space`, `=` and `_` go in as text, `Ctrl+W` deletes a word and `Ctrl+H` does nothing. Outside the field, Ctrl+W starts the window prefix; Ctrl+H stays unbound.

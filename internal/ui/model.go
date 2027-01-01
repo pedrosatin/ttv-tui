@@ -449,6 +449,8 @@ type layoutState struct {
 	// first row the help has scrolled; helpOffset clamps the sum.
 	helpSection helpSection
 	helpScroll  int
+	helpQuery   string
+	helpTyping  bool
 	// showList / showChat are the session layout flags (ticket 02). Both start true.
 	// Ctrl+W cycles named modes; Ctrl+H / Ctrl+L toggle each flag independently.
 	// Layout is not persisted to disk.
