@@ -13,6 +13,7 @@ import (
 // must be added here on purpose (and an entry that stops being identical must
 // leave), so an English string pasted into pt-BR cannot pass unnoticed.
 var identicalInBothLanguages = map[string]string{
+	"help.filter_field":    "só a barra do filtro e o texto digitado",
 	"footer.favorite":      "símbolo de favorito",
 	"footer.chat":          "chat é o termo usado em todo o catálogo pt-BR",
 	"chat.author.mod":      "sigla técnica MOD, maiúscula para distinguir do evento [mod]",

@@ -99,6 +99,7 @@ func (m *Model) toggleHelp() {
 	m.layout.helpVisible = !m.layout.helpVisible
 	m.layout.helpSection = m.focusHelpSection()
 	m.layout.helpScroll = 0
+	m.layout.helpQuery, m.layout.helpTyping = "", false
 }
 
 // helpEntries são as linhas da ajuda, na ordem do registro, com as linhas de
@@ -241,17 +242,31 @@ func (m Model) helpDocument(maxWidth int) helpDoc {
 	entries := m.helpEntries()
 	textCol := helpKeyColumn(entries, maxWidth)
 	doc := helpDoc{title: wrapChatRow("", "=== "+m.t("help.title")+" ===", maxWidth)}
+	if m.layout.helpTyping || m.layout.helpQuery != "" {
+		field := fmt.Sprintf(m.t("help.filter_field"), m.layout.helpQuery)
+		if m.layout.helpTyping {
+			field += "█"
+		}
+		doc.title = append(doc.title, wrapChatRow("", field, maxWidth)...)
+	}
+	query := foldForFuzzy(strings.TrimSpace(m.layout.helpQuery))
 	for _, section := range helpSections {
 		doc.starts = append(doc.starts, len(doc.body))
-		doc.body = append(doc.body, wrapChatRow("", styleFocus("── "+m.helpSectionName(section)+" ──"), maxWidth)...)
+		heading := wrapChatRow("", styleFocus("── "+m.helpSectionName(section)+" ──"), maxWidth)
+		if query == "" {
+			doc.body = append(doc.body, heading...)
+		}
 		for _, ctx := range helpContextOrder {
 			var rows []string
 			for _, also := range []bool{false, true} {
 				for _, e := range entries {
-					if e.use.Section == section && e.use.Context == ctx && e.also == also {
+					if e.use.Section == section && e.use.Context == ctx && e.also == also && m.helpMatches(e, query) {
 						rows = append(rows, helpEntryRows(e, textCol, maxWidth)...)
 					}
 				}
+			}
+			if query != "" && len(rows) > 0 && len(doc.body) == doc.starts[len(doc.starts)-1] {
+				doc.body = append(doc.body, heading...)
 			}
 			if label := m.helpContextLabel(ctx); label != "" && len(rows) > 0 {
 				doc.body = append(doc.body, wrapChatRow("  ", label, maxWidth)...)
@@ -259,7 +274,18 @@ func (m Model) helpDocument(maxWidth int) helpDoc {
 			doc.body = append(doc.body, rows...)
 		}
 	}
+	if query != "" && len(doc.body) == 0 {
+		doc.body = wrapChatRow("  ", fmt.Sprintf(m.t("help.no_match"), m.layout.helpQuery), maxWidth)
+	}
 	return doc
+}
+
+func (m Model) helpMatches(e helpEntry, query string) bool {
+	if query == "" {
+		return true
+	}
+	line := strings.Join([]string{e.keys(), e.text, m.helpSectionName(e.use.Section), m.helpContextLabel(e.use.Context)}, " ")
+	return strings.Contains(foldForFuzzy(line), query)
 }
 
 // helpEntryRows quebra uma linha da ajuda: as teclas no recuo dela e o texto na
@@ -409,6 +435,9 @@ func (m Model) helpViewLines() []string {
 // próxima" à esquerda e "33/80" à direita. Sem largura, a dica sai primeiro e a
 // seção depois.
 func (m Model) helpPositionRow(current, total, width int) string {
+	if m.layout.helpQuery != "" {
+		return positionRow(current, total, width)
+	}
 	pos := fmt.Sprintf("%d/%d", current, total)
 	at := helpSectionIndex(m.layout.helpSection)
 	where := fmt.Sprintf(m.t("help.position"), m.helpSectionName(helpSections[at]), at+1, len(helpSections))
@@ -436,7 +465,34 @@ func (m Model) updateHelpKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	step := max(page.rows-1, 1)
 	offset := m.helpOffset(doc, page)
 	at := helpSectionIndex(m.layout.helpSection)
-	switch m.keys.actionFor(modeHelp, msg) {
+	action := m.keys.actionFor(modeHelp, msg)
+	if m.layout.helpTyping {
+		switch {
+		case msg.Type == tea.KeyEnter:
+			m.layout.helpTyping = false
+			return m, nil
+		case action == actBack:
+			m.layout.helpTyping = false
+			m.setHelpQuery("")
+			return m, nil
+		case isFieldEditKey(msg):
+			if query, ok := editText(m.layout.helpQuery, msg); ok {
+				m.setHelpQuery(query)
+			}
+			return m, nil
+		}
+	}
+	if m.layout.helpQuery != "" && (action == actHelpNext || action == actHelpPrev) {
+		return m, nil
+	}
+	if action == actBack && m.layout.helpQuery != "" {
+		m.setHelpQuery("")
+		return m, nil
+	}
+	switch action {
+	case actFilter:
+		m.layout.helpTyping = true
+		m.jumpHelp(helpSections[0])
 	case actHelp, actHelpAnywhere, actBack, actCloseHelp:
 		m.toggleHelp()
 	case actHelpNext:
@@ -458,6 +514,11 @@ func (m Model) updateHelpKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.scrollHelp(doc, page, offset, offset+step)
 	}
 	return m, nil
+}
+
+func (m *Model) setHelpQuery(query string) {
+	m.layout.helpQuery = query
+	m.jumpHelp(helpSections[0])
 }
 
 // jumpHelp leva a ajuda ao começo da seção.
