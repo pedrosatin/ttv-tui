@@ -60,6 +60,11 @@ type previewState struct {
 	stopAfterStart bool
 }
 
+// reset keeps the counters: the player refuses a selection lower than one it has seen.
+func (p *previewState) reset() {
+	*p = previewState{selection: p.selection, switchGen: p.switchGen}
+}
+
 // previewSwitchMsg fires after previewSwitchDelay with no further movement.
 type previewSwitchMsg struct {
 	gen uint64
@@ -192,7 +197,7 @@ func (m Model) stopPreviewCmd() tea.Cmd {
 func (m *Model) closePreview() tea.Cmd {
 	var cmds []tea.Cmd
 	stopAfter := m.preview.awaiting != 0
-	awaiting, selection := m.preview.awaiting, m.preview.selection
+	awaiting := m.preview.awaiting
 	// Restore before StopPreview so a later Sequence with Stop/Start sees the
 	// pre-preview mute applied first (Batch would race).
 	if m.playback != nil {
@@ -203,11 +208,10 @@ func (m *Model) closePreview() tea.Cmd {
 	if stop := m.stopPreviewCmd(); stop != nil {
 		cmds = append(cmds, stop)
 	}
-	m.preview = previewState{}
+	m.preview.reset()
 	if stopAfter {
 		m.preview.stopAfterStart = true
 		m.preview.awaiting = awaiting
-		m.preview.selection = selection
 	}
 	return tea.Sequence(cmds...)
 }
@@ -381,7 +385,7 @@ func (m *Model) setPreviewState(msg PreviewStatusMsg) {
 		m.preview.lastLine = ""
 	}
 	if state == PreviewStateClosed || state == PreviewStateEnded {
-		m.preview = previewState{}
+		m.preview.reset()
 	}
 }
 
