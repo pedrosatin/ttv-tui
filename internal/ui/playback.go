@@ -299,6 +299,7 @@ func (m Model) retryPlayback() (tea.Model, tea.Cmd) {
 	m.player.failure = catalog.PlayerFailureNone
 	m.player.lastLine = ""
 	m.player.breakElapsed = 0
+	m.player.behind = false
 	m.player.selection++
 	m.player.awaiting = m.player.selection
 	m.player.stopAfterStart = false

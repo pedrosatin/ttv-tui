@@ -383,8 +383,24 @@ func (m Model) handlePlayerKey(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 
 	case actMute:
 		return handled(m.keyMute())
+
+	case actGoLive:
+		return handled(m.keyReopenLive())
 	}
 	return m, nil, false
+}
+
+// keyReopenLive reopens the stream, the one way back to the live edge: the pipe from streamlink does not seek.
+func (m Model) keyReopenLive() (tea.Model, tea.Cmd) {
+	if m.playback == nil || m.player.state != catalog.PlayerStatePlaying && m.player.state != catalog.PlayerStatePaused {
+		return m, nil
+	}
+	var closing tea.Cmd
+	if m.previewOpen() {
+		closing = m.closePreview()
+	}
+	next, start := m.retryPlayback()
+	return next, tea.Sequence(closing, start)
 }
 
 func (m Model) keyMute() (tea.Model, tea.Cmd) {
