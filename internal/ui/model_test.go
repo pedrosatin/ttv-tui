@@ -822,6 +822,8 @@ type fakePlayback struct {
 	mainMutedForPrev bool
 	mainMuteRestored bool
 	previewStartMsg  PreviewStatusMsg
+	// previewOrder é o maior pedido de prévia visto, como o Manager guarda.
+	previewOrder uint64
 	// cmdOrder records Mute/Restore/Stop/Start as their Cmds run, not when
 	// the Cmd value is built (Batch construction order is not execution order).
 	cmdOrder []string
@@ -890,6 +892,10 @@ func (f *fakePlayback) StartPreview(target PlayTarget, selection uint64) tea.Cmd
 	f.previewStarted = append(f.previewStarted, label)
 	f.previewTargets = append(f.previewTargets, target)
 	msg := f.previewStartMsg
+	if selection < f.previewOrder {
+		msg = PreviewStatusMsg{State: PreviewStateFailed, Failure: catalog.PlayerFailureUnknown, LastLine: "player: superseded before attach"}
+	}
+	f.previewOrder = max(f.previewOrder, selection)
 	if msg.State == "" {
 		msg = PreviewStatusMsg{Generation: uint64(len(f.previewStarted)), State: PreviewStateStarting, Login: label, Selection: selection}
 	} else {
