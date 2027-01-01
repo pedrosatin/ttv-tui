@@ -243,7 +243,7 @@ func (m Model) helpDocument(maxWidth int) helpDoc {
 	textCol := helpKeyColumn(entries, maxWidth)
 	doc := helpDoc{title: wrapChatRow("", "=== "+m.t("help.title")+" ===", maxWidth)}
 	if m.layout.helpTyping || m.layout.helpQuery != "" {
-		field := fmt.Sprintf(m.t("help.filter_field"), m.layout.helpQuery)
+		field := m.helpFilterKey() + " " + m.layout.helpQuery
 		if m.layout.helpTyping {
 			field += "█"
 		}
@@ -382,7 +382,7 @@ func (m Model) helpPageFor(doc helpDoc) helpPage {
 	if rest-len(doc.title) >= 1 {
 		page.sticky = len(doc.title)
 	}
-	page.rows = max(rest-page.sticky, 1)
+	page.rows = min(max(rest-page.sticky, 1), len(doc.body))
 	return page
 }
 
@@ -441,7 +441,11 @@ func (m Model) helpPositionRow(current, total, width int) string {
 	pos := fmt.Sprintf("%d/%d", current, total)
 	at := helpSectionIndex(m.layout.helpSection)
 	where := fmt.Sprintf(m.t("help.position"), m.helpSectionName(helpSections[at]), at+1, len(helpSections))
-	for _, left := range []string{where + statusSep + m.t("help.position_hint"), where} {
+	hint := m.t("help.position_hint")
+	if key := m.helpFilterKey(); key != "" {
+		hint += statusSep + fmt.Sprintf(m.t("help.position_filter"), key)
+	}
+	for _, left := range []string{where + statusSep + hint, where} {
 		if pad := width - ansi.StringWidth(left) - ansi.StringWidth(pos); pad >= 1 {
 			return left + strings.Repeat(" ", pad) + pos
 		}
@@ -466,6 +470,9 @@ func (m Model) updateHelpKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	offset := m.helpOffset(doc, page)
 	at := helpSectionIndex(m.layout.helpSection)
 	action := m.keys.actionFor(modeHelp, msg)
+	if action == "" && msg.String() == m.helpFilterKey() {
+		action = actFilter
+	}
 	if m.layout.helpTyping {
 		switch {
 		case msg.Type == tea.KeyEnter:
@@ -519,6 +526,14 @@ func (m Model) updateHelpKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m *Model) setHelpQuery(query string) {
 	m.layout.helpQuery = query
 	m.jumpHelp(helpSections[0])
+}
+
+// helpFilterKey falls back to "/" for a filter bound only to sequences: the help takes no prefix.
+func (m Model) helpFilterKey() string {
+	if key := m.singleKeyLabel(actFilter); key != "" || len(m.keys.keys[actFilter]) == 0 {
+		return key
+	}
+	return "/"
 }
 
 // jumpHelp leva a ajuda ao começo da seção.

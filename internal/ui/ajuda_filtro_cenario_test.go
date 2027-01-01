@@ -1,6 +1,11 @@
 package ui
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
 
 // O usuário abre a ajuda, digita "/ favorita" e vê só o atalho que procurava.
 func TestCenarioAjudaFiltrada(t *testing.T) {
@@ -24,4 +29,26 @@ func TestCenarioAjudaEscLimpaAntesDeFechar(t *testing.T) {
 		}
 		return m
 	})
+}
+
+func TestAjudaFiltradaEmTerminalMinimoNaoQuebra(t *testing.T) {
+	for height := 1; height <= 8; height++ {
+		m, _ := newScenario(t, 25, 24)
+		m = play(t, m, "? / zz")
+		m = feed(t, m, tea.WindowSizeMsg{Width: 25, Height: height})
+		_ = m.View()
+	}
+}
+
+func TestAjudaFiltroRemapeado(t *testing.T) {
+	for _, c := range []struct{ bind, press, shown string }{
+		{"g z", "/", "/ "},
+		{";", ";", "; "},
+	} {
+		m, _ := newScenario(t, 120, 24, WithKeymapOverrides(false, map[actionID][]string{actFilter: {c.bind}}, ""))
+		m = play(t, m, "? "+c.press)
+		if !m.layout.helpTyping || !strings.Contains(screen(m), "\n"+c.shown+"█") {
+			t.Fatalf("filtro em %q: tela %q", c.bind, screen(m))
+		}
+	}
 }
